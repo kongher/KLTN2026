@@ -1,10 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
 import ImageUpload from "../../components/ImageUpload";
 import Avatar from "../../components/Avatar";
+import ChangeEmailDialog from "../../components/ChangeEmailDialog";
 import { useAuth } from "../../contexts/AuthContext";
 import { changePasswordRequest } from "../../services/authService";
-import { fetchStaffProfile, updateStaffProfile } from "../../services/staffService";
-import type { StaffMember } from "../../types/staff";
+import {
+  fetchMyEmailChange,
+  fetchStaffProfile,
+  requestMyEmailChange,
+  resendMyEmailChange,
+  updateStaffProfile,
+  verifyMyEmailChange,
+} from "../../services/staffService";
+import type { EmailChangeRequest, StaffMember } from "../../types/staff";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { ACCOUNT_STATUS_LABEL, STAFF_STATUS_LABEL } from "../../utils/statusLabels";
 
@@ -15,21 +23,22 @@ export default function StaffProfile() {
   const [mode, setMode] = useState<Mode>("view");
   const [profile, setProfile] = useState<StaffMember | null>(null);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [avatar, setAvatar] = useState("");
   const [specialization, setSpecialization] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<EmailChangeRequest | null>(null);
 
   function syncForm(data: StaffMember) {
     setProfile(data);
     setName(data.name);
-    setEmail(data.email);
     setPhone(data.phone);
     setAvatar(data.avatar || "");
     setSpecialization(data.specialization || "");
@@ -49,6 +58,7 @@ export default function StaffProfile() {
     try {
       const data = await fetchStaffProfile();
       syncForm(data);
+      setPendingEmail(await fetchMyEmailChange());
       setError("");
     } catch (err) {
       setError(getErrorMessage(err));
@@ -73,6 +83,7 @@ export default function StaffProfile() {
   function openPassword() {
     setCurrentPassword("");
     setNewPassword("");
+    setConfirmPassword("");
     setMessage("");
     setError("");
     setMode("password");
@@ -82,6 +93,7 @@ export default function StaffProfile() {
     if (profile) syncForm(profile);
     setCurrentPassword("");
     setNewPassword("");
+    setConfirmPassword("");
     setMessage("");
     setError("");
     setMode("view");
@@ -96,7 +108,6 @@ export default function StaffProfile() {
     try {
       const updated = await updateStaffProfile({
         name,
-        email,
         phone,
         avatar,
         specialization,
@@ -115,12 +126,19 @@ export default function StaffProfile() {
     event.preventDefault();
     setError("");
     setMessage("");
+
+    if (newPassword !== confirmPassword) {
+      setError("Xác nhận mật khẩu không khớp.");
+      return;
+    }
+
     setSaving(true);
 
     try {
       await changePasswordRequest(currentPassword, newPassword);
       setCurrentPassword("");
       setNewPassword("");
+      setConfirmPassword("");
       setMessage("Đã đổi mật khẩu");
       setMode("view");
     } catch (err) {
@@ -176,16 +194,29 @@ export default function StaffProfile() {
               required
             />
           </label>
-          <label className="block text-sm">
-            Email
-            <input
-              type="email"
-              className="mt-1 w-full rounded-xl border px-3 py-2"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </label>
+          <div className="text-sm">
+            <span>Email</span>
+            {pendingEmail ? (
+              <p className="mt-1 text-xs text-spa-muted">
+                Đang chờ xác minh {pendingEmail.newEmail}. Email hiện tại được giữ đến khi nhập đúng mã OTP.
+              </p>
+            ) : null}
+            <div className="mt-1 flex gap-2">
+              <input
+                type="email"
+                readOnly
+                className="min-w-0 flex-1 rounded-xl border bg-spa-bg px-3 py-2"
+                value={profile.email}
+              />
+              <button
+                type="button"
+                onClick={() => setEmailDialogOpen(true)}
+                className="shrink-0 rounded-xl border px-4 py-2 font-medium text-spa-primary"
+              >
+                Thay đổi
+              </button>
+            </div>
+          </div>
           <label className="block text-sm">
             Số điện thoại
             <input
@@ -220,6 +251,26 @@ export default function StaffProfile() {
             </button>
           </div>
         </form>
+        <ChangeEmailDialog
+          open={emailDialogOpen}
+          currentEmail={profile.email}
+          mode="owner"
+          pendingNewEmail={pendingEmail?.newEmail}
+          onClose={() => setEmailDialogOpen(false)}
+          onRequest={async (nextEmail) => {
+            const pending = await requestMyEmailChange(nextEmail);
+            setPendingEmail(pending);
+          }}
+          onVerify={async (otp) => {
+            const updated = await verifyMyEmailChange(otp);
+            syncForm(updated);
+            setPendingEmail(null);
+            setMessage("Đã cập nhật email");
+          }}
+          onResend={async () => {
+            setPendingEmail(await resendMyEmailChange());
+          }}
+        />
       </section>
     );
   }
@@ -251,7 +302,18 @@ export default function StaffProfile() {
               value={newPassword}
               onChange={(event) => setNewPassword(event.target.value)}
               required
-              minLength={6}
+              autoComplete="new-password"
+            />
+          </label>
+          <label className="block text-sm">
+            Nhập lại mật khẩu mới
+            <input
+              type="password"
+              className="mt-1 w-full rounded-xl border px-3 py-2"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              required
+              autoComplete="new-password"
             />
           </label>
           <div className="flex flex-wrap gap-3 pt-2">
@@ -296,6 +358,18 @@ export default function StaffProfile() {
         <div>
           <dt className="text-spa-muted">Email</dt>
           <dd className="mt-0.5 font-medium text-spa-dark">{profile.email}</dd>
+          {pendingEmail ? (
+            <dd className="mt-1 text-xs text-spa-muted">
+              Đang chờ xác minh {pendingEmail.newEmail}.{" "}
+              <button
+                type="button"
+                onClick={() => setEmailDialogOpen(true)}
+                className="font-medium text-spa-primary"
+              >
+                Nhập mã OTP
+              </button>
+            </dd>
+          ) : null}
         </div>
         <div>
           <dt className="text-spa-muted">Số điện thoại</dt>
@@ -330,22 +404,42 @@ export default function StaffProfile() {
         </div>
       </dl>
 
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="mt-6 space-y-3 border-t border-black/5 pt-4">
         <button
           type="button"
           onClick={openEdit}
-          className="rounded-full bg-spa-primary px-5 py-2.5 text-white hover:bg-spa-dark"
+          className="w-full rounded-full bg-spa-primary px-5 py-2.5 text-white hover:bg-spa-dark"
         >
-          Chỉnh sửa
+          Chỉnh sửa thông tin
         </button>
         <button
           type="button"
           onClick={openPassword}
-          className="rounded-full border px-5 py-2.5"
+          className="w-full rounded-full border px-5 py-2.5"
         >
           Đổi mật khẩu
         </button>
       </div>
+      <ChangeEmailDialog
+        open={emailDialogOpen}
+        currentEmail={profile.email}
+        mode="owner"
+        pendingNewEmail={pendingEmail?.newEmail}
+        onClose={() => setEmailDialogOpen(false)}
+        onRequest={async (nextEmail) => {
+          const pending = await requestMyEmailChange(nextEmail);
+          setPendingEmail(pending);
+        }}
+        onVerify={async (otp) => {
+          const updated = await verifyMyEmailChange(otp);
+          syncForm(updated);
+          setPendingEmail(null);
+          setMessage("Đã cập nhật email");
+        }}
+        onResend={async () => {
+          setPendingEmail(await resendMyEmailChange());
+        }}
+      />
     </section>
   );
 }

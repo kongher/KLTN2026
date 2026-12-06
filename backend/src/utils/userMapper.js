@@ -8,6 +8,7 @@ function toPublicUser(user) {
     avatar: user.avatar,
     status: user.status,
     marketingEmailOptIn: user.marketingEmailOptIn !== false,
+    mustChangePassword: user.mustChangePassword === true,
   };
 }
 
@@ -17,6 +18,7 @@ function toAuthUser(user) {
     name: user.name,
     email: user.email,
     role: user.role?.name || user.role,
+    mustChangePassword: user.mustChangePassword === true,
   };
 }
 

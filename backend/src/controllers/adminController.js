@@ -1,5 +1,6 @@
 const asyncHandler = require("../utils/asyncHandler");
 const { success } = require("../utils/apiResponse");
+const accountAdminService = require("../services/accountAdminService");
 
 const accessCheck = asyncHandler(async (req, res) => {
   return success(res, "Admin access granted", {
@@ -8,6 +9,12 @@ const accessCheck = asyncHandler(async (req, res) => {
   });
 });
 
+const listAccounts = asyncHandler(async (req, res) => {
+  const { items, pagination, summary } = await accountAdminService.listAccounts(req.query);
+  return success(res, "Accounts fetched", items, 200, { pagination, summary });
+});
+
 module.exports = {
   accessCheck,
+  listAccounts,
 };

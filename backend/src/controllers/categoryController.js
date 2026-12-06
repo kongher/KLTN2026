@@ -16,17 +16,17 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const data = await categoryService.createCategory(req.body);
+  const data = await categoryService.createCategory(req.body, req.user);
   return success(res, "Category created", data, 201);
 });
 
 const update = asyncHandler(async (req, res) => {
-  const data = await categoryService.updateCategory(req.params.id, req.body);
+  const data = await categoryService.updateCategory(req.params.id, req.body, req.user);
   return success(res, "Category updated", data);
 });
 
 const remove = asyncHandler(async (req, res) => {
-  await categoryService.deleteCategory(req.params.id);
+  await categoryService.deleteCategory(req.params.id, req.user);
   return success(res, "Category deleted");
 });
 

@@ -6,6 +6,8 @@ const authorizeRole = require("../middlewares/authorizeRole");
 
 const router = express.Router();
 
+router.get("/public", couponController.publicList);
+
 router.use(authenticate);
 
 router.get(

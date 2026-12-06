@@ -1,5 +1,6 @@
 const prisma = require("../config/prisma");
 const AppError = require("../utils/appError");
+const activityLog = require("./activityLogService");
 
 function serializeCategory(category) {
   return {
@@ -57,7 +58,7 @@ async function getCategoryById(id, role) {
   return serializeCategory(category);
 }
 
-async function createCategory({ name, description, status }) {
+async function createCategory({ name, description, status }, actor) {
   const existing = await prisma.serviceCategory.findUnique({
     where: { name: name.trim() },
   });
@@ -77,10 +78,21 @@ async function createCategory({ name, description, status }) {
     },
   });
 
-  return serializeCategory(category);
+  const saved = serializeCategory(category);
+  await activityLog.record({
+    actorUserId: actor?.userId,
+    action: "CATEGORY_CREATE",
+    category: "SERVICE",
+    targetType: "CATEGORY",
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary: `Thêm danh mục ${saved.name}`,
+    afterData: { name: saved.name, status: saved.status },
+  });
+  return saved;
 }
 
-async function updateCategory(id, payload) {
+async function updateCategory(id, payload, actor) {
   const category = await prisma.serviceCategory.findUnique({ where: { id } });
   if (!category) {
     throw new AppError("Category not found", 404);
@@ -110,10 +122,22 @@ async function updateCategory(id, payload) {
     },
   });
 
-  return serializeCategory(updated);
+  const saved = serializeCategory(updated);
+  await activityLog.record({
+    actorUserId: actor?.userId,
+    action: "CATEGORY_UPDATE",
+    category: "SERVICE",
+    targetType: "CATEGORY",
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary: `Sửa danh mục ${saved.name}`,
+    beforeData: { name: category.name, status: category.status },
+    afterData: { name: saved.name, status: saved.status },
+  });
+  return saved;
 }
 
-async function deleteCategory(id) {
+async function deleteCategory(id, actor) {
   const category = await prisma.serviceCategory.findUnique({
     where: { id },
     include: { _count: { select: { services: true } } },
@@ -131,6 +155,17 @@ async function deleteCategory(id) {
   }
 
   await prisma.serviceCategory.delete({ where: { id } });
+  await activityLog.record({
+    actorUserId: actor?.userId,
+    action: "CATEGORY_DELETE",
+    category: "SERVICE",
+    targetType: "CATEGORY",
+    targetId: category.id,
+    targetLabel: category.name,
+    summary: `Xóa danh mục ${category.name}`,
+    beforeData: { name: category.name, status: category.status },
+    afterData: null,
+  });
 }
 
 module.exports = {

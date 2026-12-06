@@ -65,6 +65,30 @@ function validateScheduleBody(body, { partial = false } = {}) {
 
 const create = validate((req) => validateScheduleBody(req.body, { partial: false }));
 
+const repeat = validate((req) => {
+  const errors = [];
+  const { staffId, startTime, endTime, status, from, to, weekdays } = req.body || {};
+
+  if (!isUuid(staffId)) errors.push("Invalid staffId");
+  if (!isValidTime(startTime)) errors.push("startTime must be HH:mm or HH:mm:ss");
+  if (!isValidTime(endTime)) errors.push("endTime must be HH:mm or HH:mm:ss");
+  if (isValidTime(startTime) && isValidTime(endTime) && toMinutes(startTime) >= toMinutes(endTime)) {
+    errors.push("startTime must be before endTime");
+  }
+  if (!isValidDate(from)) errors.push("from must be YYYY-MM-DD");
+  if (!isValidDate(to)) errors.push("to must be YYYY-MM-DD");
+  if (status !== undefined && !SCHEDULE_STATUSES.has(status)) {
+    errors.push("Status must be AVAILABLE, UNAVAILABLE, or OFF");
+  }
+  if (!Array.isArray(weekdays) || weekdays.length === 0) {
+    errors.push("Hãy chọn ít nhất một thứ trong tuần.");
+  } else if (weekdays.some((day) => !Number.isInteger(Number(day)) || Number(day) < 0 || Number(day) > 6)) {
+    errors.push("Thứ trong tuần không hợp lệ.");
+  }
+
+  return errors;
+});
+
 const update = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
@@ -141,6 +165,7 @@ const listQuery = validate((req) => {
 
 module.exports = {
   create,
+  repeat,
   update,
   idParam,
   staffIdParam,

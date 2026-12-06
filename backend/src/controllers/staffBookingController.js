@@ -33,7 +33,8 @@ const reject = asyncHandler(async (req, res) => {
   const data = await bookingService.transitionStaffBooking(
     req.params.id,
     req.user.userId,
-    "reject"
+    "reject",
+    req.body || {}
   );
   return success(res, "Booking rejected", data);
 });
@@ -42,9 +43,19 @@ const cancel = asyncHandler(async (req, res) => {
   const data = await bookingService.transitionStaffBooking(
     req.params.id,
     req.user.userId,
-    "cancel"
+    "cancel",
+    req.body || {}
   );
   return success(res, "Booking cancelled", data);
+});
+
+const start = asyncHandler(async (req, res) => {
+  const data = await bookingService.transitionStaffBooking(
+    req.params.id,
+    req.user.userId,
+    "start"
+  );
+  return success(res, "Booking started", data);
 });
 
 const complete = asyncHandler(async (req, res) => {
@@ -56,6 +67,15 @@ const complete = asyncHandler(async (req, res) => {
   return success(res, "Booking completed", data);
 });
 
+const noShow = asyncHandler(async (req, res) => {
+  const data = await bookingService.transitionStaffBooking(
+    req.params.id,
+    req.user.userId,
+    "noShow"
+  );
+  return success(res, "Booking marked as no-show", data);
+});
+
 module.exports = {
   list,
   pendingCount,
@@ -63,5 +83,7 @@ module.exports = {
   confirm,
   reject,
   cancel,
+  start,
   complete,
+  noShow,
 };

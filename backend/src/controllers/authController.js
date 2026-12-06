@@ -36,13 +36,24 @@ const changePassword = asyncHandler(async (req, res) => {
   return success(res, "Password changed successfully");
 });
 
+const setInitialPassword = asyncHandler(async (req, res) => {
+  await authService.setInitialPassword(req.user.userId, req.body.newPassword);
+  return success(res, "Password changed successfully");
+});
+
 const forgotPassword = asyncHandler(async (req, res) => {
   const data = await authService.forgotPassword(req.body.email);
-  return success(
-    res,
-    "Reset token generated. In production this would be sent by email.",
-    data
-  );
+  return success(res, "Password reset code sent", data);
+});
+
+const verifyPasswordResetOtp = asyncHandler(async (req, res) => {
+  const data = await authService.verifyPasswordResetOtp(req.body);
+  return success(res, "Verification successful", data);
+});
+
+const resendPasswordResetOtp = asyncHandler(async (req, res) => {
+  const data = await authService.resendPasswordResetOtp(req.body);
+  return success(res, "Password reset code sent", data);
 });
 
 const resetPassword = asyncHandler(async (req, res) => {
@@ -61,7 +72,10 @@ module.exports = {
   login,
   me,
   changePassword,
+  setInitialPassword,
   forgotPassword,
+  verifyPasswordResetOtp,
+  resendPasswordResetOtp,
   resetPassword,
   logout,
 };

@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthCard from "../../components/AuthCard";
 import OtpInput from "../../components/OtpInput";
-import { getDashboardPath, useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { resolveAuthRedirect } from "../../utils/pendingBooking";
 import { resendEmailOtpRequest, type RegisterOtpPending } from "../../services/authService";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 
@@ -81,7 +82,7 @@ export default function VerifyEmailOtp({
     setSubmitting(true);
     try {
       const user = await verifyEmailOtp({ email, otp });
-      navigate(getDashboardPath(user.role), { replace: true });
+      navigate(resolveAuthRedirect(user), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, "Xác thực thất bại"));
     } finally {

@@ -2,10 +2,23 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import BookingStatusSelect from "../../components/BookingStatusSelect";
 import { fetchAdminBookings } from "../../services/bookingService";
-import type { Booking, BookingStatus } from "../../types/booking";
+import type { Booking, BookingPaymentStatus, BookingStatus } from "../../types/booking";
 import type { Pagination } from "../../types/service";
 import { formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { BOOKING_PAYMENT_STATUS_LABEL } from "../../utils/statusLabels";
+
+type ListFilter =
+  | "PENDING"
+  | "CONFIRMED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "COMPLETED_UNPAID"
+  | "PARTIAL"
+  | "NO_SHOW"
+  | "CANCELLED"
+  | "REJECTED"
+  | "ALL";
 
 function formatTime(value: string) {
   return value.slice(0, 5);
@@ -14,7 +27,7 @@ function formatTime(value: string) {
 export default function AdminBookingList() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
-  const [status, setStatus] = useState<"ALL" | BookingStatus>("PENDING");
+  const [filter, setFilter] = useState<ListFilter>("PENDING");
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
@@ -24,8 +37,17 @@ export default function AdminBookingList() {
   async function load() {
     setLoading(true);
     try {
+      const status: "ALL" | BookingStatus =
+        filter === "COMPLETED_UNPAID"
+          ? "COMPLETED"
+          : filter === "PARTIAL"
+            ? "ALL"
+            : filter;
+      const paymentStatus: "ALL" | BookingPaymentStatus =
+        filter === "COMPLETED_UNPAID" ? "UNPAID" : filter === "PARTIAL" ? "PARTIALLY_PAID" : "ALL";
       const result = await fetchAdminBookings({
         status,
+        paymentStatus,
         search: search || undefined,
         page,
         limit: 10,
@@ -43,33 +65,34 @@ export default function AdminBookingList() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, search, page]);
+  }, [filter, search, page]);
 
   return (
     <section>
       <div className="mb-6">
         <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Booking</p>
         <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Theo dõi Lịch hẹn</h2>
-        <p className="mt-2 max-w-2xl text-sm text-spa-muted">
-          Admin chỉ xem và theo dõi. Nhân viên phụ trách sẽ trực tiếp xác nhận hoặc từ chối lịch mới.
-        </p>
       </div>
 
       <div className="mb-4 flex flex-wrap gap-3">
         <select
-          value={status}
+          value={filter}
           onChange={(event) => {
-            setStatus(event.target.value as "ALL" | BookingStatus);
+            setFilter(event.target.value as ListFilter);
             setPage(1);
           }}
           className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
         >
-          <option value="PENDING">Chờ nhân viên xác nhận</option>
+          <option value="PENDING">Chờ xác nhận</option>
           <option value="CONFIRMED">Đã xác nhận</option>
-          <option value="ALL">Tất cả trạng thái</option>
+          <option value="IN_PROGRESS">Đang thực hiện</option>
           <option value="COMPLETED">Hoàn thành</option>
+          <option value="COMPLETED_UNPAID">Hoàn thành, chưa thanh toán</option>
+          <option value="PARTIAL">Thanh toán một phần</option>
+          <option value="NO_SHOW">Khách không đến</option>
           <option value="CANCELLED">Đã hủy</option>
           <option value="REJECTED">Từ chối</option>
+          <option value="ALL">Tất cả</option>
         </select>
         <form
           className="flex flex-wrap gap-2"
@@ -109,7 +132,9 @@ export default function AdminBookingList() {
               <th className="px-4 py-3">Ngày</th>
               <th className="px-4 py-3">Giờ</th>
               <th className="px-4 py-3">Giá</th>
-              <th className="px-4 py-3">Trạng thái</th>
+              <th className="px-4 py-3">Lịch hẹn</th>
+              <th className="px-4 py-3">Thanh toán</th>
+              <th className="px-4 py-3">Còn nợ</th>
               <th className="px-4 py-3">Chi tiết</th>
             </tr>
           </thead>
@@ -132,6 +157,10 @@ export default function AdminBookingList() {
                 <td className="px-4 py-3">
                   <BookingStatusSelect status={booking.status} />
                 </td>
+                <td className="px-4 py-3 text-xs">
+                  {booking.paymentStatus ? BOOKING_PAYMENT_STATUS_LABEL[booking.paymentStatus] : "—"}
+                </td>
+                <td className="px-4 py-3">{formatPrice(booking.remainingAmount ?? 0)}</td>
                 <td className="px-4 py-3">
                   <Link
                     to={`/admin/bookings/${booking.id}`}
@@ -144,7 +173,7 @@ export default function AdminBookingList() {
             ))}
             {!loading && bookings.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-4 py-8 text-center text-spa-muted">
+                <td colSpan={12} className="px-4 py-8 text-center text-spa-muted">
                   Không có lịch hẹn phù hợp.
                 </td>
               </tr>

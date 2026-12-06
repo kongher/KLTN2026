@@ -14,6 +14,7 @@ export default function StaffList() {
   const [status, setStatus] = useState<"ALL" | StaffStatus>("ALL");
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
+  const [expandedServices, setExpandedServices] = useState<Record<string, boolean>>({});
 
   async function load() {
     try {
@@ -110,17 +111,24 @@ export default function StaffList() {
                   <span
                     className={`rounded-full px-3 py-1 text-xs ${
                       member.status === "ACTIVE"
-                        ? "bg-spa-primary/10 text-spa-primary"
+                        ? "bg-green-100 text-green-700"
                         : "bg-black/5 text-spa-muted"
                     }`}
                   >
                     {STAFF_STATUS_LABEL[member.status]}
                   </span>
                 </td>
-                <td className="px-4 py-3">
-                  {member.services.length
-                    ? member.services.map((service) => service.name).join(", ")
-                    : "—"}
+                <td className="max-w-xs px-4 py-3">
+                  <StaffServices
+                    names={member.services.map((service) => service.name)}
+                    expanded={Boolean(expandedServices[member.id])}
+                    onToggle={() =>
+                      setExpandedServices((current) => ({
+                        ...current,
+                        [member.id]: !current[member.id],
+                      }))
+                    }
+                  />
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-3">
@@ -159,5 +167,37 @@ export default function StaffList() {
         </div>
       ) : null}
     </section>
+  );
+}
+
+function StaffServices({
+  names,
+  expanded,
+  onToggle,
+}: {
+  names: string[];
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  if (names.length === 0) return <>—</>;
+
+  const hiddenCount = Math.max(0, names.length - 2);
+  const visible = expanded || hiddenCount === 0 ? names : names.slice(0, 2);
+
+  return (
+    <div>
+      <p className="leading-6 text-spa-dark">{visible.join(", ")}</p>
+      {hiddenCount > 0 ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          className={`mt-1 text-sm font-medium hover:underline ${
+            expanded ? "text-spa-primary" : "text-sky-600"
+          }`}
+        >
+          {expanded ? "Thu gọn" : `+${hiddenCount} dịch vụ`}
+        </button>
+      ) : null}
+    </div>
   );
 }

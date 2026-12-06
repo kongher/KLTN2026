@@ -4,6 +4,7 @@ const {
   createHomeLayoutTemplate,
   normalizeHomeSettings,
 } = require("../data/defaultHomeSettings");
+const activityLog = require("./activityLogService");
 
 const MAX_BANNER_SLIDES = 12;
 
@@ -92,17 +93,43 @@ async function getHomeSettings() {
   return normalizeHomeSettings(row.data);
 }
 
-async function updateHomeSettings(payload) {
+function briefSettings(value) {
+  const out = {};
+  if (!value || typeof value !== "object") return out;
+  for (const [key, item] of Object.entries(value)) {
+    if (item == null || ["string", "number", "boolean"].includes(typeof item)) out[key] = item;
+    else if (Array.isArray(item)) out[`${key}Count`] = item.length;
+  }
+  return out;
+}
+
+async function updateHomeSettings(payload, actor) {
+  const previous = await getHomeSettings();
   const bannerSlides = normalizeBannerSlides(payload?.bannerSlides);
   const next = normalizeHomeSettings({
     ...payload,
     ...(bannerSlides !== undefined ? { bannerSlides } : {}),
   });
+  const beforeData = briefSettings(previous);
+  const afterData = briefSettings(next);
   const row = await prisma.siteSetting.upsert({
     where: { id: HOME_SETTING_ID },
     create: { id: HOME_SETTING_ID, data: next },
     update: { data: next },
   });
+  if (JSON.stringify(beforeData) !== JSON.stringify(afterData)) {
+    await activityLog.record({
+      actorUserId: actor?.userId,
+      action: "SETTINGS_UPDATE",
+      category: "SETTINGS",
+      targetType: "HOME_SETTINGS",
+      targetId: HOME_SETTING_ID,
+      targetLabel: "Cài đặt trang chủ",
+      summary: "Thay đổi cài đặt trang chủ",
+      beforeData,
+      afterData,
+    });
+  }
   return normalizeHomeSettings(row.data);
 }
 

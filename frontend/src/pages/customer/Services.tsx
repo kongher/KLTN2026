@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import ServiceImage from "../../components/ServiceImage";
+import { useSpaPaths } from "../../hooks/useSpaPaths";
 import { fetchCategories, fetchServices } from "../../services/catalogService";
 import type { Pagination, ServiceCategory, SpaService } from "../../types/service";
 import { formatDuration, formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 
 export default function Services() {
+  const paths = useSpaPaths();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [services, setServices] = useState<SpaService[]>([]);
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [search, setSearch] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  const [categoryId, setCategoryId] = useState(() => searchParams.get("categoryId") || "");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [sortBy, setSortBy] = useState<"createdAt" | "price" | "name">("createdAt");
@@ -28,6 +31,29 @@ export default function Services() {
   useEffect(() => {
     void fetchCategories().then(setCategories).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    const fromUrl = searchParams.get("categoryId") || "";
+    setCategoryId((current) => (current === fromUrl ? current : fromUrl));
+    setPage(1);
+  }, [searchParams]);
+
+  const activeCategory = useMemo(
+    () => categories.find((c) => c.id === categoryId),
+    [categories, categoryId]
+  );
+
+  function updateCategoryFilter(value: string) {
+    setCategoryId(value);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    if (value) {
+      next.set("categoryId", value);
+    } else {
+      next.delete("categoryId");
+    }
+    setSearchParams(next, { replace: true });
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -47,11 +73,6 @@ export default function Services() {
 
   return (
     <section>
-      <div className="mb-8">
-        <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Liệu trình</p>
-        <h2 className="mt-2 text-3xl font-semibold text-spa-dark">Dịch vụ spa</h2>
-      </div>
-
       <div className="mb-8 grid gap-3 rounded-2xl bg-spa-white p-4 shadow-sm md:grid-cols-2 lg:grid-cols-5">
         <input
           value={search}
@@ -64,10 +85,7 @@ export default function Services() {
         />
         <select
           value={categoryId}
-          onChange={(event) => {
-            setCategoryId(event.target.value);
-            setPage(1);
-          }}
+          onChange={(event) => updateCategoryFilter(event.target.value)}
           className="rounded-xl border border-black/10 px-3 py-2"
         >
           <option value="">Tất cả danh mục</option>
@@ -119,6 +137,16 @@ export default function Services() {
         </select>
       </div>
 
+      <div className="mb-8">
+        <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Liệu trình</p>
+        <h2 className="mt-2 text-3xl font-semibold text-spa-dark">
+          {activeCategory ? activeCategory.name : "Dịch vụ spa"}
+        </h2>
+        {activeCategory?.description ? (
+          <p className="mt-2 max-w-2xl leading-7 text-spa-muted">{activeCategory.description}</p>
+        ) : null}
+      </div>
+
       {error ? <p className="mb-4 text-sm text-rose-700">{error}</p> : null}
       {loading ? <p className="text-spa-muted">Đang tải dịch vụ...</p> : null}
 
@@ -141,7 +169,7 @@ export default function Services() {
               <p className="mt-3 text-spa-primary">{formatPrice(service.price)}</p>
               <p className="text-sm text-spa-muted">{formatDuration(service.duration)}</p>
               <Link
-                to={`/customer/services/${service.id}`}
+                to={paths.service(service.id)}
                 className="mt-4 inline-block rounded-full bg-spa-primary px-4 py-2 text-sm text-white hover:bg-spa-dark"
               >
                 Xem chi tiết

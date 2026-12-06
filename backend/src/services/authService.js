@@ -1,7 +1,7 @@
 const prisma = require("../config/prisma");
 const AppError = require("../utils/appError");
 const { hashPassword, comparePassword } = require("../utils/password");
-const { signAccessToken, signResetToken, verifyToken } = require("../utils/jwt");
+const { signAccessToken, verifyToken } = require("../utils/jwt");
 const {
   toPublicUser,
   toAuthUser,
@@ -23,6 +23,8 @@ async function findUserByEmailOrPhone(identifier) {
 }
 
 const emailOtpService = require("./emailOtpService");
+const passwordResetOtpService = require("./passwordResetOtpService");
+const activityLog = require("./activityLogService");
 
 async function register(payload) {
   return emailOtpService.startRegistration(payload);
@@ -57,6 +59,11 @@ async function login({ email, phone, identifier, password }) {
     throw new AppError("Invalid credentials", 401);
   }
 
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() },
+  });
+
   const token = signAccessToken(user.id, user.role.name);
 
   return {
@@ -87,6 +94,10 @@ async function changePassword(userId, currentPassword, newPassword) {
     throw new AppError("User not found", 404);
   }
 
+  if (user.mustChangePassword) {
+    throw new AppError("Use initial password setup instead", 400);
+  }
+
   const matched = await comparePassword(currentPassword, user.password);
   if (!matched) {
     throw new AppError("Current password is incorrect", 400);
@@ -95,21 +106,61 @@ async function changePassword(userId, currentPassword, newPassword) {
   const hashed = await hashPassword(newPassword);
   await prisma.user.update({
     where: { id: userId },
-    data: { password: hashed },
+    data: { password: hashed, mustChangePassword: false },
+  });
+
+  const profile = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { role: true, customer: { select: { id: true } } },
+  });
+  if (profile?.role?.name === "CUSTOMER" && profile.customer) {
+    await activityLog.record({
+      actorUserId: userId,
+      action: "PASSWORD_CHANGE",
+      category: "CUSTOMER",
+      targetType: "CUSTOMER",
+      targetId: profile.customer.id,
+      targetLabel: profile.name,
+      summary: `Đổi mật khẩu ${profile.email}`,
+    });
+  }
+}
+
+async function setInitialPassword(userId, newPassword) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+  });
+
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
+
+  if (!user.mustChangePassword) {
+    throw new AppError("Initial password change is not required", 400);
+  }
+
+  const sameAsTemporary = await comparePassword(newPassword, user.password);
+  if (sameAsTemporary) {
+    throw new AppError("New password must be different from temporary password", 400);
+  }
+
+  const hashed = await hashPassword(newPassword);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { password: hashed, mustChangePassword: false },
   });
 }
 
 async function forgotPassword(email) {
-  const user = await prisma.user.findUnique({
-    where: { email: email.trim().toLowerCase() },
-  });
+  return passwordResetOtpService.startPasswordReset(email);
+}
 
-  if (!user) {
-    throw new AppError("No account found with this email", 404);
-  }
+async function verifyPasswordResetOtp(payload) {
+  return passwordResetOtpService.verifyPasswordResetOtp(payload);
+}
 
-  const resetToken = signResetToken(user.id);
-  return { resetToken, expiresIn: process.env.JWT_RESET_EXPIRES_IN || "15m" };
+async function resendPasswordResetOtp(payload) {
+  return passwordResetOtpService.resendPasswordResetOtp(payload);
 }
 
 async function resetPassword(token, newPassword) {
@@ -121,6 +172,7 @@ async function resetPassword(token, newPassword) {
 
   const user = await prisma.user.findUnique({
     where: { id: payload.userId },
+    include: { role: true, customer: { select: { id: true } } },
   });
 
   if (!user) {
@@ -132,6 +184,17 @@ async function resetPassword(token, newPassword) {
     where: { id: user.id },
     data: { password: hashed },
   });
+
+  const isCustomer = user.role?.name === "CUSTOMER" && user.customer;
+  await activityLog.record({
+    actorUserId: user.id,
+    action: "PASSWORD_RESET",
+    category: isCustomer ? "CUSTOMER" : "ACCOUNT",
+    targetType: isCustomer ? "CUSTOMER" : "USER",
+    targetId: isCustomer ? user.customer.id : user.id,
+    targetLabel: user.name,
+    summary: `Đặt lại mật khẩu ${user.email}`,
+  });
 }
 
 module.exports = {
@@ -141,6 +204,9 @@ module.exports = {
   login,
   getMe,
   changePassword,
+  setInitialPassword,
   forgotPassword,
+  verifyPasswordResetOtp,
+  resendPasswordResetOtp,
   resetPassword,
 };

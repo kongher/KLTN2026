@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Avatar from "../../components/Avatar";
 import ServiceImage from "../../components/ServiceImage";
+import { useSpaPaths } from "../../hooks/useSpaPaths";
 import { fetchService } from "../../services/catalogService";
 import { fetchServiceReviews } from "../../services/reviewService";
 import type { ServiceReview, ServiceReviewSummary } from "../../types/review";
@@ -23,6 +24,7 @@ function StarDisplay({ value }: { value: number }) {
 export default function ServiceDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const paths = useSpaPaths();
   const [service, setService] = useState<SpaService | null>(null);
   const [error, setError] = useState("");
   const [reviews, setReviews] = useState<ServiceReview[]>([]);
@@ -96,12 +98,12 @@ export default function ServiceDetail() {
           <div className="mt-8 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => navigate(`/customer/bookings/new?serviceId=${service.id}`)}
+              onClick={() => navigate(paths.booking(service.id))}
               className="rounded-full bg-spa-primary px-6 py-3 text-white hover:bg-spa-dark"
             >
               Đặt lịch
             </button>
-            <Link to="/customer/services" className="rounded-full border px-6 py-3 text-spa-dark">
+            <Link to={paths.services} className="rounded-full border px-6 py-3 text-spa-dark">
               Quay lại danh sách
             </Link>
           </div>

@@ -17,6 +17,13 @@ function isPassword(value) {
   return /[A-Za-z]/.test(value) && /\d/.test(value);
 }
 
+/** Mật khẩu tạm khi admin tạo nhân viên — không yêu cầu độ phức tạp. */
+function isTemporaryPassword(value) {
+  if (typeof value !== "string") return false;
+  const len = value.length;
+  return len >= 4 && len <= 72;
+}
+
 function optionalString(value, max) {
   if (value === undefined || value === null || value === "") return true;
   return typeof value === "string" && value.length <= max;
@@ -43,6 +50,7 @@ module.exports = {
   isEmail,
   isPhone,
   isPassword,
+  isTemporaryPassword,
   optionalString,
   isUuid,
   isNonNegativeNumber,

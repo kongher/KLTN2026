@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthCard from "../../components/AuthCard";
-import { getDashboardPath, useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { resolveAuthRedirect } from "../../utils/pendingBooking";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 
 export default function Login() {
@@ -19,7 +20,7 @@ export default function Login() {
 
     try {
       const user = await login(identifier, password);
-      navigate(getDashboardPath(user.role), { replace: true });
+      navigate(resolveAuthRedirect(user), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, "Đăng nhập thất bại"));
     } finally {

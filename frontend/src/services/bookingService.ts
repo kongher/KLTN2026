@@ -38,8 +38,11 @@ export async function createBooking(payload: CreateBookingPayload) {
   return data.data;
 }
 
-export async function cancelBooking(id: string) {
-  const { data } = await api.patch<ApiSuccess<Booking>>(`/bookings/${id}/cancel`);
+export async function cancelBooking(id: string, cancelReason?: string) {
+  const reason = cancelReason?.trim();
+  const { data } = await api.patch<ApiSuccess<Booking>>(`/bookings/${id}/cancel`, {
+    ...(reason ? { cancelReason: reason } : {}),
+  });
   return data.data;
 }
 
@@ -73,8 +76,18 @@ export async function fetchStaffBooking(id: string) {
   return data.data;
 }
 
+export async function startStaffBooking(id: string) {
+  const { data } = await api.patch<ApiSuccess<Booking>>(`/staff/bookings/${id}/start`);
+  return data.data;
+}
+
 export async function completeStaffBooking(id: string) {
   const { data } = await api.patch<ApiSuccess<Booking>>(`/staff/bookings/${id}/complete`);
+  return data.data;
+}
+
+export async function markStaffBookingNoShow(id: string) {
+  const { data } = await api.patch<ApiSuccess<Booking>>(`/staff/bookings/${id}/no-show`);
   return data.data;
 }
 
@@ -83,13 +96,24 @@ export async function confirmStaffBooking(id: string) {
   return data.data;
 }
 
-export async function rejectStaffBooking(id: string) {
-  const { data } = await api.patch<ApiSuccess<Booking>>(`/staff/bookings/${id}/reject`);
+export async function rejectStaffBooking(id: string, rejectReason: string) {
+  const { data } = await api.patch<ApiSuccess<Booking>>(`/staff/bookings/${id}/reject`, {
+    rejectReason,
+  });
   return data.data;
 }
 
-export async function cancelStaffBooking(id: string) {
-  const { data } = await api.patch<ApiSuccess<Booking>>(`/staff/bookings/${id}/cancel`);
+export async function cancelStaffBooking(id: string, cancelReason: string) {
+  const { data } = await api.patch<ApiSuccess<Booking>>(`/staff/bookings/${id}/cancel`, {
+    cancelReason,
+  });
+  return data.data;
+}
+
+export async function cancelAdminBooking(id: string, cancelReason: string) {
+  const { data } = await api.patch<ApiSuccess<Booking>>(`/admin/bookings/${id}/cancel`, {
+    cancelReason,
+  });
   return data.data;
 }
 

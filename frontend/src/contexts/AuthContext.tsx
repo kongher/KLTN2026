@@ -47,6 +47,13 @@ export function getDashboardPath(role: UserRole) {
   return dashboardPath(role);
 }
 
+export function getPostLoginPath(user: AuthUser | ProfileUser) {
+  if (user.role === "STAFF" && user.mustChangePassword) {
+    return "/staff/first-login-password";
+  }
+  return dashboardPath(user.role);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<ProfileUser | AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(getStoredToken());

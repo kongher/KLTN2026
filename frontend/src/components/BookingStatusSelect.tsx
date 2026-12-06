@@ -4,7 +4,9 @@ import { BOOKING_STATUS_LABEL } from "../utils/statusLabels";
 function statusClass(status: BookingStatus) {
   if (status === "PENDING") return "bg-amber-50 text-amber-800";
   if (status === "CONFIRMED") return "bg-spa-primary/10 text-spa-primary";
-  if (status === "COMPLETED") return "bg-spa-dark/10 text-spa-dark";
+  if (status === "IN_PROGRESS") return "bg-sky-100 text-sky-800";
+  if (status === "COMPLETED") return "bg-green-100 text-green-700";
+  if (status === "NO_SHOW") return "bg-rose-50 text-rose-700";
   if (status === "CANCELLED") return "bg-black/5 text-spa-muted";
   return "bg-rose-50 text-rose-700";
 }
@@ -15,7 +17,7 @@ type Props = {
 };
 
 export default function BookingStatusSelect({ status, onComplete }: Props) {
-  const canComplete = status === "CONFIRMED" && Boolean(onComplete);
+  const canComplete = status === "IN_PROGRESS" && Boolean(onComplete);
 
   if (!canComplete) {
     return (
@@ -38,7 +40,7 @@ export default function BookingStatusSelect({ status, onComplete }: Props) {
           event.target.value = status;
         }}
       >
-        <option value="CONFIRMED">{BOOKING_STATUS_LABEL.CONFIRMED}</option>
+        <option value="IN_PROGRESS">{BOOKING_STATUS_LABEL.IN_PROGRESS}</option>
         <option value="COMPLETED">{BOOKING_STATUS_LABEL.COMPLETED}</option>
       </select>
       <span className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center text-[10px] opacity-70">

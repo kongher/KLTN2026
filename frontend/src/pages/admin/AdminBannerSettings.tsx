@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import ImageUpload from "../../components/ImageUpload";
+import {
+  AdminSettingsField,
+  homeSettingsInputClass,
+} from "../../components/admin/AdminHomeSettingsShell";
+import { useHomeSettingsForm } from "../../hooks/useHomeSettingsForm";
 import { useHomeContent } from "../../contexts/HomeContentContext";
 import { updateHomeSettings } from "../../services/homeService";
 import type { HomeBannerSlide, HomeSettings } from "../../types/home";
@@ -154,6 +158,7 @@ function BannerFormModal({
 }
 
 export default function AdminBannerSettings() {
+  const heroForm = useHomeSettingsForm();
   const { settings, refresh } = useHomeContent();
   const [slides, setSlides] = useState<HomeBannerSlide[]>([]);
   const [saving, setSaving] = useState(false);
@@ -298,24 +303,65 @@ export default function AdminBannerSettings() {
   return (
     <>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-spa-white p-6 shadow-sm">
-          <div>
-            <Link to="/admin/settings" className="text-sm text-spa-primary hover:underline">
-              ← Cài đặt trang chủ
-            </Link>
-            <p className="mt-3 text-xs uppercase tracking-[0.25em] text-spa-accent">Banner</p>
-            <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Slideshow banner</h2>
-          </div>
-          <Link
-            to="/home"
-            className="rounded-full border border-spa-primary/30 px-5 py-2.5 text-spa-dark hover:bg-spa-primary/10"
-          >
-            Xem trang chủ
-          </Link>
+        <div className="rounded-2xl bg-spa-white p-6 shadow-sm">
+          <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Cài đặt trang chủ</p>
+          <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Banner</h2>
+          <p className="mt-2 max-w-2xl text-sm text-spa-muted">
+            Slideshow đầu trang, khẩu hiệu và ảnh hero dự phòng khi chưa có slideshow.
+          </p>
         </div>
 
         {message ? <p className="text-sm text-spa-primary">{message}</p> : null}
         {error ? <p className="text-sm text-rose-700">{error}</p> : null}
+        {heroForm.message ? <p className="text-sm text-spa-primary">{heroForm.message}</p> : null}
+        {heroForm.error ? <p className="text-sm text-rose-700">{heroForm.error}</p> : null}
+
+        <section className="rounded-2xl bg-spa-white p-6 shadow-sm">
+          <h3 className="text-lg font-semibold text-spa-dark">Nội dung hero (phần mở đầu)</h3>
+          <p className="mt-2 text-sm text-spa-muted">
+            Khi có slideshow banner, ảnh chạy tự động; khẩu hiệu và mô tả vẫn hiển thị trên hero.
+          </p>
+          <div className="mt-4 grid gap-4">
+            <AdminSettingsField label="Khẩu hiệu">
+              <input
+                className={homeSettingsInputClass}
+                value={heroForm.form.tagline}
+                onChange={(e) => heroForm.patch("tagline", e.target.value)}
+              />
+            </AdminSettingsField>
+            <AdminSettingsField label="Mô tả ngắn">
+              <textarea
+                rows={3}
+                className={homeSettingsInputClass}
+                value={heroForm.form.description}
+                onChange={(e) => heroForm.patch("description", e.target.value)}
+              />
+            </AdminSettingsField>
+            <ImageUpload
+              label="Ảnh hero (khi chưa dùng slideshow)"
+              value={heroForm.form.heroImage}
+              folder="spa-home"
+              onChange={(url) => heroForm.patch("heroImage", url)}
+            />
+            <AdminSettingsField label="Video hero (URL, để trống nếu chỉ dùng ảnh)">
+              <input
+                className={homeSettingsInputClass}
+                value={heroForm.form.heroVideo}
+                onChange={(e) => heroForm.patch("heroVideo", e.target.value)}
+              />
+            </AdminSettingsField>
+          </div>
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              disabled={heroForm.saving}
+              onClick={() => void heroForm.saveForm()}
+              className="rounded-full bg-spa-primary px-5 py-2.5 text-sm text-white hover:bg-spa-dark disabled:opacity-60"
+            >
+              {heroForm.saving ? "Đang lưu..." : "Lưu nội dung hero"}
+            </button>
+          </div>
+        </section>
 
         <div className="flex justify-end">
           <button

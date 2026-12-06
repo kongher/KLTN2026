@@ -22,4 +22,36 @@ router.get(
   customerController.getById
 );
 
+router.put(
+  "/:id",
+  authenticate,
+  authorizeRole("ADMIN"),
+  customerValidator.update,
+  customerController.update
+);
+
+router.post(
+  "/:id/email-change",
+  authenticate,
+  authorizeRole("ADMIN"),
+  customerValidator.emailChange,
+  customerController.requestEmailChange
+);
+
+router.patch(
+  "/:id/status",
+  authenticate,
+  authorizeRole("ADMIN"),
+  customerValidator.accountLock,
+  customerController.changeLock
+);
+
+router.delete(
+  "/:id",
+  authenticate,
+  authorizeRole("ADMIN"),
+  customerValidator.idParam,
+  customerController.remove
+);
+
 module.exports = router;

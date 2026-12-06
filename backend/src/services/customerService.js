@@ -1,5 +1,6 @@
 const prisma = require("../config/prisma");
 const AppError = require("../utils/appError");
+const activityLog = require("./activityLogService");
 const { parsePagination, buildPagination } = require("../utils/query");
 
 const customerInclude = {
@@ -29,6 +30,15 @@ function accountStatusFilter(statusQuery) {
   throw new AppError("Invalid accountStatus", 400);
 }
 
+function formatDateOnly(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function serializeCustomer(customer) {
   return {
     id: customer.id,
@@ -39,9 +49,7 @@ function serializeCustomer(customer) {
     avatar: customer.user.avatar,
     accountStatus: customer.user.status,
     emailVerified: customer.user.emailVerified,
-    dateOfBirth: customer.dateOfBirth
-      ? customer.dateOfBirth.toISOString().slice(0, 10)
-      : null,
+    dateOfBirth: formatDateOnly(customer.dateOfBirth),
     gender: customer.gender,
     address: customer.address,
     bookingCount: customer._count?.bookings ?? 0,
@@ -112,7 +120,169 @@ async function getCustomerById(id) {
   return serializeCustomer(await findCustomerOrThrow(id));
 }
 
+function customerSnapshot(customer) {
+  return {
+    name: customer.name,
+    email: customer.email,
+    phone: customer.phone,
+    accountStatus: customer.accountStatus,
+    dateOfBirth: customer.dateOfBirth,
+    gender: customer.gender,
+    address: customer.address,
+  };
+}
+
+async function updateCustomer(id, payload, actor) {
+  const existing = await findCustomerOrThrow(id);
+
+  if (payload.phone !== undefined) {
+    const phone = String(payload.phone).trim();
+    const taken = await prisma.user.findFirst({
+      where: { phone, NOT: { id: existing.userId } },
+    });
+    if (taken) {
+      throw new AppError("Số điện thoại đã được tài khoản khác sử dụng.", 409);
+    }
+  }
+
+  const userData = {};
+  if (payload.name !== undefined) userData.name = payload.name.trim();
+  if (payload.phone !== undefined) userData.phone = String(payload.phone).trim();
+  if (payload.avatar !== undefined) {
+    userData.avatar =
+      payload.avatar === "" || payload.avatar == null ? null : String(payload.avatar).trim();
+  }
+
+  const customerData = {};
+  if (payload.dateOfBirth !== undefined) {
+    customerData.dateOfBirth = payload.dateOfBirth
+      ? new Date(`${payload.dateOfBirth}T00:00:00.000Z`)
+      : null;
+  }
+  if (payload.gender !== undefined) {
+    customerData.gender = payload.gender || null;
+  }
+  if (payload.address !== undefined) {
+    const address = payload.address == null ? "" : String(payload.address).trim();
+    customerData.address = address || null;
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (Object.keys(userData).length > 0) {
+      await tx.user.update({
+        where: { id: existing.userId },
+        data: userData,
+      });
+    }
+    if (Object.keys(customerData).length > 0) {
+      await tx.customer.update({
+        where: { id },
+        data: customerData,
+      });
+    }
+  });
+
+  const saved = await getCustomerById(id);
+  const before = serializeCustomer(existing);
+  await activityLog.record({
+    actorUserId: actor?.userId,
+    action: "CUSTOMER_UPDATE",
+    category: "CUSTOMER",
+    targetType: "CUSTOMER",
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary: `Sửa khách hàng ${saved.name}`,
+    beforeData: customerSnapshot(before),
+    afterData: customerSnapshot(saved),
+  });
+  return saved;
+}
+
+function assertNotSelf(customer, actorUserId, action) {
+  if (actorUserId && customer.userId === actorUserId) {
+    throw new AppError(`You cannot ${action} your own account`, 400);
+  }
+}
+
+async function changeCustomerLock(id, { locked }, { actorUserId } = {}) {
+  const existing = await findCustomerOrThrow(id);
+  assertNotSelf(existing, actorUserId, "change the status of");
+
+  if (typeof locked !== "boolean") {
+    throw new AppError("locked must be a boolean", 400);
+  }
+
+  await prisma.user.update({
+    where: { id: existing.userId },
+    data: { status: locked ? "LOCKED" : "ACTIVE" },
+  });
+
+  const saved = await getCustomerById(id);
+  const before = serializeCustomer(existing);
+  await activityLog.record({
+    actorUserId,
+    action: locked ? "CUSTOMER_LOCK" : "CUSTOMER_UNLOCK",
+    category: "CUSTOMER",
+    targetType: "CUSTOMER",
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary: `${locked ? "Khóa" : "Mở khóa"} khách hàng ${saved.name}`,
+    beforeData: customerSnapshot(before),
+    afterData: customerSnapshot(saved),
+  });
+  return saved;
+}
+
+async function deleteCustomer(id, { actorUserId } = {}) {
+  const customer = await prisma.customer.findUnique({
+    where: { id },
+    include: { user: { select: { name: true, email: true, phone: true, status: true } } },
+  });
+
+  if (!customer) {
+    throw new AppError("Customer not found", 404);
+  }
+
+  assertNotSelf(customer, actorUserId, "delete");
+
+  const relatedBookings = await prisma.booking.count({ where: { customerId: id } });
+  if (relatedBookings > 0) {
+    throw new AppError(
+      "Không thể xóa khách hàng này vì còn lịch hẹn hoặc giao dịch liên quan.",
+      400
+    );
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.review.deleteMany({ where: { customerId: id } });
+    await tx.treatmentRecord.deleteMany({ where: { customerId: id } });
+    await tx.customerCoupon.deleteMany({ where: { customerId: id } });
+    await tx.customer.delete({ where: { id } });
+    await tx.user.delete({ where: { id: customer.userId } });
+  });
+
+  await activityLog.record({
+    actorUserId,
+    action: "CUSTOMER_DELETE",
+    category: "CUSTOMER",
+    targetType: "CUSTOMER",
+    targetId: id,
+    targetLabel: customer.user?.name || "Khách hàng",
+    summary: `Xóa khách hàng ${customer.user?.name || ""}`.trim(),
+    beforeData: {
+      name: customer.user?.name,
+      email: customer.user?.email,
+      phone: customer.user?.phone,
+      accountStatus: customer.user?.status,
+    },
+    afterData: null,
+  });
+}
+
 module.exports = {
   listCustomers,
   getCustomerById,
+  updateCustomer,
+  changeCustomerLock,
+  deleteCustomer,
 };

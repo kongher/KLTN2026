@@ -1,0 +1,2 @@
+ALTER TABLE `users` ADD COLUMN `lastLoginAt` DATETIME(3) NULL;
+ALTER TABLE `bookings` ADD COLUMN `completedAt` DATETIME(3) NULL;

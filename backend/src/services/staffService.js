@@ -1,4 +1,5 @@
 const prisma = require("../config/prisma");
+const activityLog = require("./activityLogService");
 const AppError = require("../utils/appError");
 const { hashPassword } = require("../utils/password");
 const { parsePagination, buildPagination } = require("../utils/query");
@@ -45,6 +46,15 @@ function serializeService(service) {
   };
 }
 
+function formatDateOnly(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function serializeStaff(staff) {
   return {
     id: staff.id,
@@ -54,6 +64,8 @@ function serializeStaff(staff) {
     phone: staff.user.phone,
     avatar: staff.user.avatar,
     specialization: staff.specialization,
+    dateOfBirth: formatDateOnly(staff.dateOfBirth),
+    gender: staff.gender || null,
     status: staff.status,
     accountStatus: staff.user.status,
     role: staff.user.role?.name || "STAFF",
@@ -209,7 +221,29 @@ async function getStaffById(id) {
   return serializeStaff(await findStaffOrThrow(id));
 }
 
-async function createStaff(payload) {
+function staffSnapshot(staff) {
+  return {
+    name: staff.name,
+    email: staff.email,
+    phone: staff.phone,
+    specialization: staff.specialization,
+    status: staff.status,
+    accountStatus: staff.accountStatus,
+    gender: staff.gender,
+    dateOfBirth: staff.dateOfBirth,
+    role: staff.role,
+  };
+}
+
+async function logStaff(entry) {
+  await activityLog.record({
+    category: "STAFF",
+    targetType: "STAFF",
+    ...entry,
+  });
+}
+
+async function createStaff(payload, actor) {
   const email = payload.email.trim().toLowerCase();
   const phone = String(payload.phone).trim();
 
@@ -231,6 +265,7 @@ async function createStaff(payload) {
         email,
         phone,
         password: hashed,
+        mustChangePassword: true,
         avatar: payload.avatar?.trim() || null,
         status: status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
       },
@@ -240,13 +275,27 @@ async function createStaff(payload) {
       data: {
         userId: user.id,
         specialization: payload.specialization?.trim() || null,
+        dateOfBirth: payload.dateOfBirth
+          ? new Date(`${payload.dateOfBirth}T00:00:00.000Z`)
+          : null,
+        gender: payload.gender || null,
         status,
       },
       include: staffInclude,
     });
   });
 
-  return serializeStaff(created);
+  const saved = serializeStaff(created);
+  await logStaff({
+    actorUserId: actor?.userId,
+    action: "STAFF_CREATE",
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary: `Thêm nhân viên ${saved.name}`,
+    beforeData: null,
+    afterData: staffSnapshot(saved),
+  });
+  return saved;
 }
 
 async function updateStaff(id, payload, { actorUserId } = {}) {
@@ -263,6 +312,7 @@ async function updateStaff(id, payload, { actorUserId } = {}) {
   });
 
   const userData = buildUserData(payload);
+  delete userData.email;
   if (payload.password) {
     userData.password = await hashPassword(payload.password);
   }
@@ -292,6 +342,14 @@ async function updateStaff(id, payload, { actorUserId } = {}) {
         ? null
         : payload.specialization.trim();
   }
+  if (payload.dateOfBirth !== undefined) {
+    staffData.dateOfBirth = payload.dateOfBirth
+      ? new Date(`${payload.dateOfBirth}T00:00:00.000Z`)
+      : null;
+  }
+  if (payload.gender !== undefined) {
+    staffData.gender = payload.gender || null;
+  }
   if (payload.status !== undefined) {
     staffData.status = payload.status;
   }
@@ -318,7 +376,18 @@ async function updateStaff(id, payload, { actorUserId } = {}) {
     });
   });
 
-  return serializeStaff(updated);
+  const saved = serializeStaff(updated);
+  const before = serializeStaff(existing);
+  await logStaff({
+    actorUserId,
+    action: "STAFF_UPDATE",
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary: `Sửa nhân viên ${saved.name}`,
+    beforeData: staffSnapshot(before),
+    afterData: staffSnapshot(saved),
+  });
+  return saved;
 }
 
 async function changeStaffStatus(id, { status, locked }, { actorUserId } = {}) {
@@ -364,12 +433,31 @@ async function changeStaffStatus(id, { status, locked }, { actorUserId } = {}) {
     });
   });
 
-  return serializeStaff(updated);
+  const saved = serializeStaff(updated);
+  const before = serializeStaff(existing);
+  const action = locked === true ? "STAFF_LOCK" : locked === false ? "STAFF_UNLOCK" : "STAFF_UPDATE";
+  const summary =
+    locked === true
+      ? `Khóa nhân viên ${saved.name}`
+      : locked === false
+        ? `Mở khóa nhân viên ${saved.name}`
+        : `Đổi trạng thái nhân viên ${saved.name}`;
+  await logStaff({
+    actorUserId,
+    action,
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary,
+    beforeData: staffSnapshot(before),
+    afterData: staffSnapshot(saved),
+  });
+  return saved;
 }
 
 async function deleteStaff(id, { actorUserId } = {}) {
   const staff = await prisma.staff.findUnique({
     where: { id },
+    include: { user: { select: { name: true, email: true, phone: true, status: true } } },
   });
 
   if (!staff) {
@@ -378,14 +466,37 @@ async function deleteStaff(id, { actorUserId } = {}) {
 
   assertNotSelf(staff, actorUserId, "delete");
 
+  const relatedBookings = await prisma.booking.count({ where: { staffId: id } });
+  if (relatedBookings > 0) {
+    throw new AppError(
+      "Không thể xóa nhân viên này vì còn lịch hẹn hoặc giao dịch liên quan.",
+      400
+    );
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.review.deleteMany({ where: { staffId: id } });
     await tx.treatmentRecord.deleteMany({ where: { staffId: id } });
-    await tx.booking.deleteMany({ where: { staffId: id } });
     await tx.staffService.deleteMany({ where: { staffId: id } });
     await tx.staffSchedule.deleteMany({ where: { staffId: id } });
     await tx.staff.delete({ where: { id } });
     await tx.user.delete({ where: { id: staff.userId } });
+  });
+
+  await logStaff({
+    actorUserId,
+    action: "STAFF_DELETE",
+    targetId: id,
+    targetLabel: staff.user?.name || "Nhân viên",
+    summary: `Xóa nhân viên ${staff.user?.name || ""}`.trim(),
+    beforeData: {
+      name: staff.user?.name,
+      email: staff.user?.email,
+      phone: staff.user?.phone,
+      status: staff.status,
+      accountStatus: staff.user?.status,
+    },
+    afterData: null,
   });
 }
 
@@ -394,19 +505,27 @@ async function getStaffServices(id) {
   return serializeStaff(staff).services;
 }
 
-async function assignStaffServices(id, serviceIds) {
-  await findStaffOrThrow(id);
+async function assignStaffServices(id, serviceIds, actor) {
+  const staff = await findStaffOrThrow(id);
+  const beforeServices = serializeStaff(staff).services.map((item) => item.name);
 
   const uniqueIds = [...new Set((serviceIds || []).map((value) => String(value)))];
 
   if (uniqueIds.length > 0) {
     const services = await prisma.service.findMany({
-      where: { id: { in: uniqueIds } },
+      where: {
+        id: { in: uniqueIds },
+        status: "ACTIVE",
+        category: { status: "ACTIVE" },
+      },
       select: { id: true },
     });
 
     if (services.length !== uniqueIds.length) {
-      throw new AppError("One or more services do not exist", 400);
+      throw new AppError(
+        "One or more services do not exist or are not available for assignment",
+        400
+      );
     }
   }
 
@@ -419,7 +538,26 @@ async function assignStaffServices(id, serviceIds) {
     }
   });
 
-  return getStaffServices(id);
+  const after = await getStaffServices(id);
+  const afterNames = after.map((item) => item.name);
+  const removed = beforeServices.filter((name) => !afterNames.includes(name));
+  const added = afterNames.filter((name) => !beforeServices.includes(name));
+  const summary = [
+    added.length ? `Phân công: ${added.join(", ")}` : "",
+    removed.length ? `Gỡ phân công: ${removed.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join(". ") || `Phân công dịch vụ cho ${staff.user?.name || "nhân viên"}`;
+  await logStaff({
+    actorUserId: actor?.userId,
+    action: removed.length && added.length === 0 ? "STAFF_UNASSIGN_SERVICES" : "STAFF_ASSIGN_SERVICES",
+    targetId: id,
+    targetLabel: staff.user?.name || "Nhân viên",
+    summary,
+    beforeData: { services: beforeServices },
+    afterData: { services: afterNames },
+  });
+  return after;
 }
 
 async function getMyProfile(userId) {
@@ -435,7 +573,12 @@ async function updateMyProfile(userId, payload) {
     excludeUserId: userId,
   });
 
+  if (payload.email !== undefined) {
+    throw new AppError("Email chỉ được đổi sau khi xác minh OTP.", 400);
+  }
+
   const userData = buildUserData(payload);
+  delete userData.email;
   const staffData = {};
   if (payload.specialization !== undefined) {
     staffData.specialization =

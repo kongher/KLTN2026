@@ -1,9 +1,19 @@
 export type BookingStatus =
+  | "PENDING_PAYMENT"
   | "PENDING"
   | "CONFIRMED"
-  | "CANCELLED"
+  | "IN_PROGRESS"
   | "COMPLETED"
-  | "REJECTED";
+  | "CANCELLED"
+  | "REJECTED"
+  | "NO_SHOW";
+
+export type BookingPaymentStatus =
+  | "UNPAID"
+  | "PARTIALLY_PAID"
+  | "PAID"
+  | "REFUNDED"
+  | "PARTIALLY_REFUNDED";
 
 export type BookingStaff = {
   id: string;
@@ -44,6 +54,18 @@ export type Booking = {
   status: BookingStatus;
   note: string | null;
   totalPrice: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  paymentStatus?: BookingPaymentStatus;
+  paymentMethod?: "VNPAY" | "PAY_AT_SPA" | null;
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
+  cancelledByRole?: "CUSTOMER" | "STAFF" | "ADMIN" | null;
+  cancelledBy?: { id: string; name: string } | null;
+  rejectReason?: string | null;
+  rejectedAt?: string | null;
+  rejectedByRole?: "CUSTOMER" | "STAFF" | "ADMIN" | null;
+  rejectedBy?: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
   service?: BookingService;
@@ -61,6 +83,7 @@ export type AvailableSlot = {
 
 export type BookingQuery = {
   status?: BookingStatus | "ALL";
+  paymentStatus?: BookingPaymentStatus | "ALL";
   from?: string;
   to?: string;
   search?: string;

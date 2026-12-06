@@ -2,6 +2,8 @@ import api from "./api";
 import type { ApiSuccess } from "../types/auth";
 import type { Pagination } from "../types/service";
 import type {
+  RepeatingSchedulePayload,
+  RepeatingScheduleResult,
   SchedulePayload,
   ScheduleQuery,
   ScheduleStatus,
@@ -44,19 +46,34 @@ export async function createSchedule(payload: SchedulePayload) {
   return data.data;
 }
 
-export async function updateSchedule(id: string, payload: Partial<SchedulePayload>) {
+export async function createRepeatingSchedules(payload: RepeatingSchedulePayload) {
+  const { data } = await api.post<ApiSuccess<RepeatingScheduleResult>>("/schedules/repeat", payload);
+  return data.data;
+}
+
+export async function updateSchedule(
+  id: string,
+  payload: Partial<SchedulePayload> & { acknowledgeImpact?: boolean }
+) {
   const { data } = await api.put<ApiSuccess<StaffSchedule>>(`/schedules/${id}`, payload);
   return data.data;
 }
 
-export async function changeScheduleStatus(id: string, status: ScheduleStatus) {
+export async function changeScheduleStatus(
+  id: string,
+  status: ScheduleStatus,
+  acknowledgeImpact = false
+) {
   const { data } = await api.patch<ApiSuccess<StaffSchedule>>(`/schedules/${id}/status`, {
     status,
+    acknowledgeImpact,
   });
   return data.data;
 }
 
-export async function deleteSchedule(id: string) {
-  const { data } = await api.delete<ApiSuccess<null>>(`/schedules/${id}`);
+export async function deleteSchedule(id: string, acknowledgeImpact = false) {
+  const { data } = await api.delete<ApiSuccess<null>>(`/schedules/${id}`, {
+    params: acknowledgeImpact ? { acknowledgeImpact: "true" } : undefined,
+  });
   return data;
 }

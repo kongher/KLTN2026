@@ -24,13 +24,17 @@ const create = asyncHandler(async (req, res) => {
 });
 
 const cancel = asyncHandler(async (req, res) => {
-  const data = await bookingService.cancelBooking(req.params.id, req.user.userId);
+  const data = await bookingService.cancelBooking(req.params.id, req.user.userId, req.body || {});
   return success(res, "Booking cancelled", data);
 });
 
 const availableStaff = asyncHandler(async (req, res) => {
   const data = await bookingService.getAvailableStaff(req.query);
-  return success(res, "Available staff fetched", data);
+  const canSeeContact = req.user?.role === "CUSTOMER" || req.user?.role === "ADMIN";
+  const payload = canSeeContact
+    ? data
+    : data.map(({ email, phone, ...staff }) => staff);
+  return success(res, "Available staff fetched", payload);
 });
 
 const availableSlots = asyncHandler(async (req, res) => {

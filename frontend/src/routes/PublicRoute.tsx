@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
-import { getDashboardPath, useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../contexts/AuthContext";
+import { resolveAuthRedirect } from "../utils/pendingBooking";
 import type { ReactNode } from "react";
 
 export default function PublicRoute({ children }: { children: ReactNode }) {
@@ -10,7 +11,7 @@ export default function PublicRoute({ children }: { children: ReactNode }) {
   }
 
   if (user) {
-    return <Navigate to={getDashboardPath(user.role)} replace />;
+    return <Navigate to={resolveAuthRedirect(user)} replace />;
   }
 
   return children;

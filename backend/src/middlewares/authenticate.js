@@ -3,6 +3,20 @@ const { verifyToken } = require("../utils/jwt");
 const prisma = require("../config/prisma");
 const { isAccountBlocked } = require("../utils/userMapper");
 
+const PASSWORD_CHANGE_EXEMPT = [
+  { method: "POST", path: "/api/auth/change-password" },
+  { method: "POST", path: "/api/auth/set-initial-password" },
+  { method: "GET", path: "/api/auth/me" },
+  { method: "POST", path: "/api/auth/logout" },
+];
+
+function isPasswordChangeExempt(req) {
+  const pathOnly = String(req.originalUrl || req.url || "").split("?")[0];
+  return PASSWORD_CHANGE_EXEMPT.some(
+    (rule) => rule.method === req.method && rule.path === pathOnly
+  );
+}
+
 async function authenticate(req, res, next) {
   try {
     const authHeader = req.headers.authorization;
@@ -39,12 +53,21 @@ async function authenticate(req, res, next) {
       throw new AppError("Tài khoản đã bị khóa hãy liên hệ admin.", 403);
     }
 
+    if (user.mustChangePassword && !isPasswordChangeExempt(req)) {
+      throw new AppError(
+        "Bạn cần đổi mật khẩu trước khi sử dụng hệ thống.",
+        403,
+        "MUST_CHANGE_PASSWORD"
+      );
+    }
+
     req.user = {
       id: user.id,
       userId: user.id,
       role: user.role.name,
       email: user.email,
       status: user.status,
+      mustChangePassword: user.mustChangePassword === true,
     };
 
     next();

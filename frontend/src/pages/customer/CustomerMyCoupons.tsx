@@ -63,12 +63,7 @@ export default function CustomerMyCoupons() {
 
   return (
     <section>
-      <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Ưu đãi</p>
       <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Ưu đãi của tôi</h2>
-      <p className="mt-2 text-sm text-spa-muted">
-        Các mã được Lumina Spa cấp riêng cho bạn. Khi đặt lịch, chọn mã và nhấn Sử dụng — không cần
-        nhập mã tay.
-      </p>
       <Link
         to="/customer/bookings/new"
         className="mt-4 inline-flex rounded-full bg-spa-primary px-5 py-2 text-sm text-white"

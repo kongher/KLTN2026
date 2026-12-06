@@ -187,25 +187,50 @@ async function main() {
     fail("9. Customer refresh thấy status mới", JSON.stringify(customerSees.json));
   }
 
+  const started = await request(`/api/staff/bookings/${pendingId}/start`, {
+    method: "PATCH",
+    token: staffToken,
+  });
   const complete = await request(`/api/staff/bookings/${pendingId}/complete`, {
     method: "PATCH",
     token: staffToken,
   });
-  if (complete.status === 200 && complete.json.data?.status === "COMPLETED") {
-    pass("10. Staff complete CONFIRMED → COMPLETED");
+  if (
+    started.status === 200 &&
+    started.json.data?.status === "IN_PROGRESS" &&
+    complete.status === 200 &&
+    complete.json.data?.status === "COMPLETED"
+  ) {
+    pass("10. Staff bắt đầu rồi hoàn thành, không đổi trạng thái thanh toán");
   } else {
-    fail("10. Staff complete CONFIRMED → COMPLETED", JSON.stringify(complete.json));
+    fail("10. Staff bắt đầu rồi hoàn thành", JSON.stringify({ started: started.json, complete: complete.json }));
   }
 
   const rejectCtx = await createBookingForStaff(customerToken, "lan.staff@spa.local");
-  const staffReject = await request(`/api/staff/bookings/${rejectCtx.booking.id}/reject`, {
+  const staffRejectMissing = await request(`/api/staff/bookings/${rejectCtx.booking.id}/reject`, {
     method: "PATCH",
     token: staffToken,
   });
-  if (staffReject.status === 200 && staffReject.json.data?.status === "REJECTED") {
-    pass("11. Staff từ chối PENDING → REJECTED");
+  if (staffRejectMissing.status === 400) {
+    pass("11a. Staff từ chối thiếu lý do → 400");
   } else {
-    fail("11. Staff từ chối PENDING → REJECTED", JSON.stringify(staffReject.json));
+    fail("11a. Staff từ chối thiếu lý do → 400", JSON.stringify(staffRejectMissing.json));
+  }
+
+  const staffReject = await request(`/api/staff/bookings/${rejectCtx.booking.id}/reject`, {
+    method: "PATCH",
+    token: staffToken,
+    body: { rejectReason: "Kín lịch khung giờ" },
+  });
+  if (
+    staffReject.status === 200 &&
+    staffReject.json.data?.status === "REJECTED" &&
+    staffReject.json.data?.rejectReason === "Kín lịch khung giờ" &&
+    staffReject.json.data?.rejectedByRole === "STAFF"
+  ) {
+    pass("11. Staff từ chối PENDING → REJECTED kèm lý do");
+  } else {
+    fail("11. Staff từ chối PENDING → REJECTED kèm lý do", JSON.stringify(staffReject.json));
   }
 
   const adminReject = await request(`/api/admin/bookings/${rejectCtx.booking.id}/reject`, {
@@ -223,24 +248,61 @@ async function main() {
     method: "PATCH",
     token: staffToken,
   });
-  const staffCancel = await request(`/api/staff/bookings/${cancelCtx.booking.id}/cancel`, {
+  const staffCancelMissing = await request(`/api/staff/bookings/${cancelCtx.booking.id}/cancel`, {
     method: "PATCH",
     token: staffToken,
   });
-  if (staffCancel.status === 200 && staffCancel.json.data?.status === "CANCELLED") {
-    pass("13. Staff hủy CONFIRMED → CANCELLED");
+  if (staffCancelMissing.status === 400) {
+    pass("13a. Staff hủy thiếu lý do → 400");
   } else {
-    fail("13. Staff hủy CONFIRMED → CANCELLED", JSON.stringify(staffCancel.json));
+    fail("13a. Staff hủy thiếu lý do → 400", JSON.stringify(staffCancelMissing.json));
   }
 
-  const adminCancel = await request(`/api/admin/bookings/${cancelCtx.booking.id}/cancel`, {
+  const staffCancel = await request(`/api/staff/bookings/${cancelCtx.booking.id}/cancel`, {
+    method: "PATCH",
+    token: staffToken,
+    body: { cancelReason: "Kín lịch khung giờ" },
+  });
+  if (
+    staffCancel.status === 200 &&
+    staffCancel.json.data?.status === "CANCELLED" &&
+    staffCancel.json.data?.cancelReason === "Kín lịch khung giờ" &&
+    staffCancel.json.data?.cancelledByRole === "STAFF"
+  ) {
+    pass("13. Staff hủy CONFIRMED → CANCELLED kèm lý do");
+  } else {
+    fail("13. Staff hủy CONFIRMED → CANCELLED kèm lý do", JSON.stringify(staffCancel.json));
+  }
+
+  const adminCtx = await createBookingForStaff(customerToken, "lan.staff@spa.local");
+  await request(`/api/staff/bookings/${adminCtx.booking.id}/confirm`, {
+    method: "PATCH",
+    token: staffToken,
+  });
+  const adminCancelMissing = await request(`/api/admin/bookings/${adminCtx.booking.id}/cancel`, {
     method: "PATCH",
     token: adminToken,
   });
-  if (adminCancel.status === 404) {
-    pass("14. Admin không hủy lịch");
+  if (adminCancelMissing.status === 400) {
+    pass("14a. Admin hủy thiếu lý do → 400");
   } else {
-    fail("14. Admin không hủy lịch", JSON.stringify(adminCancel.json));
+    fail("14a. Admin hủy thiếu lý do → 400", JSON.stringify(adminCancelMissing.json));
+  }
+
+  const adminCancel = await request(`/api/admin/bookings/${adminCtx.booking.id}/cancel`, {
+    method: "PATCH",
+    token: adminToken,
+    body: { cancelReason: "Khách yêu cầu hủy" },
+  });
+  if (
+    adminCancel.status === 200 &&
+    adminCancel.json.data?.status === "CANCELLED" &&
+    adminCancel.json.data?.cancelReason === "Khách yêu cầu hủy" &&
+    adminCancel.json.data?.cancelledByRole === "ADMIN"
+  ) {
+    pass("14. Admin hủy CONFIRMED kèm lý do");
+  } else {
+    fail("14. Admin hủy CONFIRMED kèm lý do", JSON.stringify(adminCancel.json));
   }
 
   const pendingCountStaff = await request("/api/staff/bookings/pending-count", {

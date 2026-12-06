@@ -1,5 +1,5 @@
 const validate = require("../middlewares/validate");
-const { isNonEmptyString, isPhone, optionalString } = require("./common");
+const { isEmail, isNonEmptyString, isPhone, optionalString } = require("./common");
 
 const updateProfile = validate((req) => {
   const errors = [];
@@ -36,6 +36,23 @@ const updateProfile = validate((req) => {
   return errors;
 });
 
+const emailChange = validate((req) => {
+  if (!isEmail(req.body?.newEmail)) {
+    return ["Email mới không hợp lệ"];
+  }
+  return [];
+});
+
+const verifyEmailChange = validate((req) => {
+  const otp = String(req.body?.otp || "").trim();
+  if (!/^\d{6}$/.test(otp)) {
+    return ["Mã OTP không đúng hoặc đã hết hạn"];
+  }
+  return [];
+});
+
 module.exports = {
   updateProfile,
+  emailChange,
+  verifyEmailChange,
 };

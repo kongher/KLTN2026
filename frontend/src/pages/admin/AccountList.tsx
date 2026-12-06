@@ -1,26 +1,23 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import Avatar from "../../components/Avatar";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
-import {
-  changeStaffStatus,
-  deleteStaff,
-  fetchStaffList,
-} from "../../services/staffService";
+import { changeCustomerLock, deleteCustomer } from "../../services/customerService";
+import { changeStaffStatus, deleteStaff, fetchManagedAccounts } from "../../services/staffService";
 import type { Pagination } from "../../types/service";
-import type { AccountStatus, StaffMember, StaffStatus } from "../../types/staff";
-import {
-  ACCOUNT_STATUS_LABEL,
-  ROLE_LABEL,
-  STAFF_STATUS_LABEL,
-} from "../../utils/statusLabels";
+import type {
+  AccountStatus,
+  ManagedAccount,
+  ManagedAccountSummary,
+  ManagedAccountType,
+} from "../../types/staff";
+import { ACCOUNT_STATUS_LABEL } from "../../utils/statusLabels";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 
 type PendingAction =
-  | { type: "lock"; member: StaffMember }
-  | { type: "unlock"; member: StaffMember }
-  | { type: "delete"; member: StaffMember };
+  | { type: "lock"; account: ManagedAccount }
+  | { type: "unlock"; account: ManagedAccount }
+  | { type: "delete"; account: ManagedAccount };
 
 const ACTION_COPY: Record<
   PendingAction["type"],
@@ -43,46 +40,67 @@ const ACTION_COPY: Record<
   },
 };
 
+const EMPTY_SUMMARY: ManagedAccountSummary = { total: 0, staff: 0, customers: 0 };
+
 function actionDescription(action: PendingAction) {
-  const name = action.member.name;
+  const name = action.account.name;
+  const customer = action.account.accountType === "CUSTOMER";
   if (action.type === "lock") {
-    return `${name} sẽ không thể đăng nhập cho đến khi được mở khóa. Lịch hẹn đang có không tự hủy.`;
+    return `${name} sẽ không thể đăng nhập hoặc tiếp tục dùng phiên hiện tại cho đến khi được mở khóa. Lịch hẹn đang có không tự hủy.`;
   }
   if (action.type === "unlock") {
-    return `Cho phép ${name} đăng nhập trở lại nếu tài khoản đang ở trạng thái hoạt động.`;
+    return `Cho phép ${name} đăng nhập trở lại.`;
   }
-  return `Nhân viên ${name} sẽ bị xóa khỏi hệ thống. Bấm Hủy để quay lại và giữ nguyên tài khoản.`;
+  const roleLabel = customer ? "Khách hàng" : "Nhân viên";
+  return `${roleLabel} ${name} sẽ bị xóa khỏi hệ thống nếu chưa có lịch hẹn hoặc giao dịch liên quan. Lịch sử đặt lịch được giữ nguyên. Bấm Đóng để hủy.`;
+}
+
+function statusClass(status: AccountStatus) {
+  if (status === "ACTIVE") return "bg-green-100 text-green-700";
+  if (status === "LOCKED") return "bg-rose-50 text-rose-700";
+  if (status === "BANNED") return "bg-rose-100 text-rose-800";
+  return "bg-black/5 text-spa-muted";
+}
+
+function typeClass(type: ManagedAccountType) {
+  if (type === "STAFF") return "bg-[#C9A46C]/15 text-[#8a6b3c]";
+  return "bg-spa-primary/10 text-spa-dark";
 }
 
 export default function AccountList() {
   const { user } = useAuth();
-  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
+  const [summary, setSummary] = useState<ManagedAccountSummary>(EMPTY_SUMMARY);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [search, setSearch] = useState("");
-  const [accountStatus, setAccountStatus] = useState<"ALL" | AccountStatus>("ALL");
-  const [workStatus, setWorkStatus] = useState<"ALL" | StaffStatus>("ALL");
+  const [accountType, setAccountType] = useState<"ALL" | ManagedAccountType>("ALL");
+  const [accountStatus, setAccountStatus] = useState<"ALL" | "ACTIVE" | "LOCKED">("ALL");
   const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [toast, setToast] = useState("");
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [working, setWorking] = useState(false);
 
   async function load() {
+    setLoading(true);
     try {
-      const result = await fetchStaffList({
+      const result = await fetchManagedAccounts({
         search,
-        status: workStatus,
+        accountType,
         accountStatus,
         page,
         limit: 10,
-        sortBy: "name",
-        order: "asc",
       });
-      setStaff(result.data);
+      setAccounts(result.data);
+      setSummary(result.summary);
       setPagination(result.pagination);
       setError("");
     } catch (err) {
       setError(getErrorMessage(err, "Không tải được danh sách tài khoản"));
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -92,29 +110,49 @@ export default function AccountList() {
     }, 200);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, accountStatus, workStatus, page]);
+  }, [search, accountType, accountStatus, page]);
 
-  function isSelf(member: StaffMember) {
-    return user?.id === member.userId;
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 1000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  function isSelf(account: ManagedAccount) {
+    return user?.id === account.userId;
   }
 
   async function runPending() {
-    if (!pending) return;
+    if (!pending?.account.id) return;
     setWorking(true);
     setError("");
     setMessage("");
     try {
-      const { member, type } = pending;
+      const { account, type } = pending;
+      const customer = account.accountType === "CUSTOMER";
       if (type === "delete") {
-        await deleteStaff(member.id);
-        setMessage(`Đã xóa tài khoản của ${member.name}`);
+        if (customer) {
+          await deleteCustomer(account.id!);
+        } else {
+          await deleteStaff(account.id!);
+        }
+        setMessage(`Đã xóa tài khoản của ${account.name}`);
+      } else if (customer) {
+        await changeCustomerLock(account.id!, type === "lock");
+        if (type === "lock") {
+          setMessage(`Đã khóa tài khoản của ${account.name}`);
+        } else {
+          setMessage("");
+          setToast(`Đã mở khóa tài khoản của ${account.name}`);
+        }
       } else {
-        await changeStaffStatus(member.id, { locked: type === "lock" });
-        setMessage(
-          type === "lock"
-            ? `Đã khóa tài khoản của ${member.name}`
-            : `Đã mở khóa tài khoản của ${member.name}`
-        );
+        await changeStaffStatus(account.id!, { locked: type === "lock" });
+        if (type === "lock") {
+          setMessage(`Đã khóa tài khoản của ${account.name}`);
+        } else {
+          setMessage("");
+          setToast(`Đã mở khóa tài khoản của ${account.name}`);
+        }
       }
       setPending(null);
       await load();
@@ -126,13 +164,32 @@ export default function AccountList() {
     }
   }
 
+  const cards = [
+    { label: "Tổng tài khoản", value: summary.total },
+    { label: "Nhân viên", value: summary.staff },
+    { label: "Khách hàng", value: summary.customers },
+  ];
+
   return (
     <section>
       <div className="mb-6">
-        <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Tài khoản & Bảo mật</p>
-        <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Quản trị tài khoản nhân viên</h2>
+        <p className="text-xs uppercase tracking-[0.25em] text-[#C9A46C]">Tài khoản & Bảo mật</p>
+        <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Quản trị tài khoản</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-spa-muted">
+          Quản lý tài khoản nhân viên và khách hàng trong hệ thống.
+        </p>
       </div>
-      <div className="mb-4 flex flex-wrap gap-3">
+
+      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+        {cards.map((card) => (
+          <article key={card.label} className="rounded-2xl bg-spa-white px-5 py-4 shadow-sm">
+            <p className="text-xs uppercase tracking-[0.18em] text-[#C9A46C]">{card.label}</p>
+            <p className="mt-2 text-3xl font-semibold text-spa-dark">{loading ? "—" : card.value}</p>
+          </article>
+        ))}
+      </div>
+
+      <div className="mb-4 flex flex-col gap-3 md:flex-row">
         <input
           value={search}
           onChange={(event) => {
@@ -140,131 +197,144 @@ export default function AccountList() {
             setPage(1);
           }}
           placeholder="Tìm theo tên, email, SĐT"
-          className="min-w-56 flex-1 rounded-xl border border-black/10 bg-spa-white px-3 py-2"
+          className="min-w-0 flex-1 rounded-xl border border-black/10 bg-spa-white px-3 py-2.5"
         />
         <select
-          value={accountStatus}
+          aria-label="Loại tài khoản"
+          value={accountType}
           onChange={(event) => {
-            setAccountStatus(event.target.value as "ALL" | AccountStatus);
+            setAccountType(event.target.value as "ALL" | ManagedAccountType);
             setPage(1);
           }}
-          className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
+          className="rounded-xl border border-black/10 bg-spa-white px-3 py-2.5 md:w-52"
         >
-          <option value="ALL">Mọi trạng thái tài khoản</option>
-          <option value="ACTIVE">Hoạt động</option>
-          <option value="INACTIVE">Vô hiệu hóa</option>
-          <option value="LOCKED">Đã khóa</option>
+          <option value="ALL">Tất cả tài khoản</option>
+          <option value="STAFF">Nhân viên</option>
+          <option value="CUSTOMER">Khách hàng</option>
         </select>
         <select
-          value={workStatus}
+          aria-label="Trạng thái tài khoản"
+          value={accountStatus}
           onChange={(event) => {
-            setWorkStatus(event.target.value as "ALL" | StaffStatus);
+            setAccountStatus(event.target.value as "ALL" | "ACTIVE" | "LOCKED");
             setPage(1);
           }}
-          className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
+          className="rounded-xl border border-black/10 bg-spa-white px-3 py-2.5 md:w-52"
         >
-          <option value="ALL">Mọi trạng thái làm việc</option>
-          <option value="ACTIVE">Đang làm việc</option>
-          <option value="INACTIVE">Ngưng làm việc</option>
+          <option value="ALL">Tất cả trạng thái</option>
+          <option value="ACTIVE">Hoạt động</option>
+          <option value="LOCKED">Đã khóa</option>
         </select>
       </div>
 
+      {toast ? (
+        <div
+          role="status"
+          className="fixed left-1/2 top-6 z-[70] -translate-x-1/2 rounded-2xl bg-spa-dark px-5 py-3 text-sm text-white shadow-lg"
+        >
+          {toast}
+        </div>
+      ) : null}
+
       {error ? <p className="mb-3 text-sm text-rose-700">{error}</p> : null}
       {message ? <p className="mb-3 text-sm text-spa-primary">{message}</p> : null}
+      {loading ? <p className="mb-3 text-sm text-spa-muted">Đang tải danh sách tài khoản...</p> : null}
 
-      <div className="overflow-x-auto rounded-2xl bg-spa-white shadow-sm">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-black/5 text-spa-muted">
-            <tr>
-              <th className="px-4 py-3">Tài khoản</th>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Quyền</th>
-              <th className="px-4 py-3">Tài khoản</th>
-              <th className="px-4 py-3">Làm việc</th>
-              <th className="px-4 py-3">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {staff.map((member) => {
-              const self = isSelf(member);
-              const locked = member.accountStatus === "LOCKED";
-              return (
-                <tr key={member.id} className="border-t border-black/5">
+      <div className="overflow-hidden rounded-2xl bg-spa-white shadow-sm">
+        <div className="hidden md:block">
+          <table className="min-w-full text-left text-sm">
+            <thead className="border-b border-black/5 text-spa-muted">
+              <tr>
+                <th className="px-4 py-3 font-medium">Tài khoản</th>
+                <th className="px-4 py-3 font-medium">Email</th>
+                <th className="px-4 py-3 font-medium">Loại</th>
+                <th className="px-4 py-3 font-medium">Trạng thái</th>
+                <th className="px-4 py-3 font-medium">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((account) => (
+                <tr key={account.userId} className="border-t border-black/5">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <Avatar name={member.name} src={member.avatar} />
+                      <Avatar name={account.name} src={account.avatar} />
                       <div>
-                        <p className="font-medium text-spa-dark">{member.name}</p>
-                        <p className="text-xs text-spa-muted">{member.phone}</p>
+                        <p className="font-medium text-spa-dark">{account.name}</p>
+                        <p className="text-xs text-spa-muted">{account.phone}</p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3">{member.email}</td>
-                  <td className="px-4 py-3">{ROLE_LABEL[member.role]}</td>
+                  <td className="px-4 py-3 text-spa-dark">{account.email}</td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs ${
-                        locked
-                          ? "bg-rose-50 text-rose-700"
-                          : member.accountStatus === "ACTIVE"
-                            ? "bg-spa-primary/10 text-spa-primary"
-                            : "bg-black/5 text-spa-muted"
-                      }`}
-                    >
-                      {ACCOUNT_STATUS_LABEL[member.accountStatus]}
+                    <span className={`rounded-full px-3 py-1 text-xs ${typeClass(account.accountType)}`}>
+                      {account.accountType === "STAFF" ? "Nhân viên" : "Khách hàng"}
                     </span>
                   </td>
-                  <td className="px-4 py-3">{STAFF_STATUS_LABEL[member.status]}</td>
                   <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-3">
-                      <Link to={`/admin/accounts/${member.id}/edit`} className="text-spa-primary">
-                        Sửa tài khoản
-                      </Link>
-                      {self ? (
-                        <span className="text-xs text-spa-muted">Tài khoản hiện tại</span>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPending({ type: locked ? "unlock" : "lock", member })
-                            }
-                          >
-                            {locked ? "Mở khóa" : "Khóa"}
-                          </button>
-                          <button
-                            type="button"
-                            className="text-rose-700"
-                            onClick={() => setPending({ type: "delete", member })}
-                          >
-                            Xóa
-                          </button>
-                        </>
-                      )}
-                    </div>
+                    <span className={`rounded-full px-3 py-1 text-xs ${statusClass(account.accountStatus)}`}>
+                      {ACCOUNT_STATUS_LABEL[account.accountStatus]}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <AccountActions
+                      account={account}
+                      self={isSelf(account)}
+                      onPending={setPending}
+                    />
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {staff.length === 0 ? (
-          <p className="px-4 py-8 text-center text-spa-muted">Chưa có tài khoản nhân viên.</p>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="divide-y divide-black/5 md:hidden">
+          {accounts.map((account) => (
+            <article key={account.userId} className="space-y-3 px-4 py-4">
+              <div className="flex items-center gap-3">
+                <Avatar name={account.name} src={account.avatar} />
+                <div className="min-w-0">
+                  <p className="font-medium text-spa-dark">{account.name}</p>
+                  <p className="truncate text-sm text-spa-muted">{account.email}</p>
+                  <p className="text-xs text-spa-muted">{account.phone}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <span className={`rounded-full px-3 py-1 text-xs ${typeClass(account.accountType)}`}>
+                  {account.accountType === "STAFF" ? "Nhân viên" : "Khách hàng"}
+                </span>
+                <span className={`rounded-full px-3 py-1 text-xs ${statusClass(account.accountStatus)}`}>
+                  {ACCOUNT_STATUS_LABEL[account.accountStatus]}
+                </span>
+              </div>
+              <AccountActions account={account} self={isSelf(account)} onPending={setPending} />
+            </article>
+          ))}
+        </div>
+
+        {!loading && accounts.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-spa-muted">Không có tài khoản phù hợp.</p>
         ) : null}
       </div>
 
       {pagination && pagination.totalPages > 1 ? (
-        <div className="mt-4 flex justify-center gap-3 text-sm">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>
+        <div className="mt-4 flex items-center justify-center gap-3 text-sm">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((value) => value - 1)}
+            className="rounded-full border px-4 py-2 disabled:opacity-40"
+          >
             Trước
           </button>
-          <span>
+          <span className="text-spa-muted">
             {pagination.page}/{pagination.totalPages}
           </span>
           <button
             type="button"
             disabled={page >= pagination.totalPages}
             onClick={() => setPage((value) => value + 1)}
+            className="rounded-full border px-4 py-2 disabled:opacity-40"
           >
             Sau
           </button>
@@ -273,14 +343,61 @@ export default function AccountList() {
 
       <ConfirmDialog
         open={Boolean(pending)}
-        title={pending ? ACTION_COPY[pending.type].title : ""}
+        title={
+          pending?.type === "delete"
+            ? pending.account.accountType === "CUSTOMER"
+              ? "Bạn có chắc muốn xóa khách hàng này không?"
+              : ACTION_COPY.delete.title
+            : pending
+              ? ACTION_COPY[pending.type].title
+              : ""
+        }
         description={pending ? actionDescription(pending) : ""}
         confirmLabel={pending ? ACTION_COPY[pending.type].confirmLabel : "Xác nhận"}
+        cancelLabel="Đóng"
         tone={pending ? ACTION_COPY[pending.type].tone : "default"}
         loading={working}
         onConfirm={() => void runPending()}
         onCancel={() => setPending(null)}
       />
     </section>
+  );
+}
+
+function AccountActions({
+  account,
+  self,
+  onPending,
+}: {
+  account: ManagedAccount;
+  self: boolean;
+  onPending: (action: PendingAction) => void;
+}) {
+  if (!account.id) {
+    return <span className="text-xs text-spa-muted">—</span>;
+  }
+
+  if (self) {
+    return <span className="text-xs text-spa-muted">Tài khoản hiện tại</span>;
+  }
+
+  const locked = account.accountStatus === "LOCKED";
+
+  return (
+    <div className="flex flex-wrap gap-3 text-sm">
+      <button
+        type="button"
+        onClick={() => onPending({ type: locked ? "unlock" : "lock", account })}
+      >
+        {locked ? "Mở khóa" : "Khóa"}
+      </button>
+      <button
+        type="button"
+        className="text-rose-700"
+        onClick={() => onPending({ type: "delete", account })}
+      >
+        Xóa
+      </button>
+    </div>
   );
 }

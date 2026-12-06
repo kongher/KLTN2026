@@ -63,6 +63,22 @@ export default function StaffDetail() {
             <dd className="mt-1">{staff.phone}</dd>
           </div>
           <div>
+            <dt className="text-xs uppercase tracking-wide text-spa-muted">Ngày sinh</dt>
+            <dd className="mt-1">{staff.dateOfBirth || "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-spa-muted">Giới tính</dt>
+            <dd className="mt-1">
+              {staff.gender === "MALE"
+                ? "Nam"
+                : staff.gender === "FEMALE"
+                  ? "Nữ"
+                  : staff.gender === "OTHER"
+                    ? "Khác"
+                    : "—"}
+            </dd>
+          </div>
+          <div>
             <dt className="text-xs uppercase tracking-wide text-spa-muted">Trạng thái làm việc</dt>
             <dd className="mt-1">{STAFF_STATUS_LABEL[staff.status]}</dd>
           </div>
@@ -75,9 +91,14 @@ export default function StaffDetail() {
               staff.services.map((service) => (
                 <span
                   key={service.id}
-                  className="rounded-full bg-spa-primary/10 px-3 py-1 text-sm text-spa-dark"
+                  className={`rounded-full px-3 py-1 text-sm ${
+                    service.status === "ACTIVE"
+                      ? "bg-spa-primary/10 text-spa-dark"
+                      : "bg-black/5 text-spa-muted"
+                  }`}
                 >
                   {service.name}
+                  {service.status !== "ACTIVE" ? " (ngừng)" : ""}
                 </span>
               ))
             ) : (

@@ -46,6 +46,14 @@ function errorHandler(err, req, res, next) {
     message: clientMessage,
   };
 
+  if (err.code && typeof err.code === "string") {
+    payload.code = err.code;
+  }
+
+  if (Array.isArray(err.affectedBookings)) {
+    payload.affectedBookings = err.affectedBookings;
+  }
+
   return res.status(statusCode).json(payload);
 }
 

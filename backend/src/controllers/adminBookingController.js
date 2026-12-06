@@ -17,8 +17,14 @@ const pendingCount = asyncHandler(async (req, res) => {
   return success(res, "Pending bookings count", { count });
 });
 
+const cancel = asyncHandler(async (req, res) => {
+  const data = await bookingService.cancelAdminBooking(req.params.id, req.user.userId, req.body || {});
+  return success(res, "Booking cancelled", data);
+});
+
 module.exports = {
   list,
   getById,
   pendingCount,
+  cancel,
 };

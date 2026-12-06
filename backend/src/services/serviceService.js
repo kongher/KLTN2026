@@ -1,5 +1,6 @@
 const prisma = require("../config/prisma");
 const AppError = require("../utils/appError");
+const activityLog = require("./activityLogService");
 const { parsePagination, buildPagination, parseSort } = require("../utils/query");
 
 const SERVICE_CODE_PATTERN = /^[A-Za-z0-9_-]{2,50}$/;
@@ -158,7 +159,26 @@ async function getServiceById(id, role) {
   return serializeService(service);
 }
 
-async function createService(payload) {
+function serviceSnapshot(service) {
+  return {
+    code: service.code,
+    name: service.name,
+    price: service.price != null ? Number(service.price) : null,
+    duration: service.duration,
+    status: service.status,
+    categoryId: service.categoryId,
+  };
+}
+
+async function logService(entry) {
+  await activityLog.record({
+    category: "SERVICE",
+    targetType: "SERVICE",
+    ...entry,
+  });
+}
+
+async function createService(payload, actor) {
   await ensureCategory(payload.categoryId);
   const code = normalizeServiceCode(payload.code);
   await assertServiceCodeAvailable(code);
@@ -185,10 +205,20 @@ async function createService(payload) {
     throw err;
   }
 
-  return serializeService(service);
+  const saved = serializeService(service);
+  await logService({
+    actorUserId: actor?.userId,
+    action: "SERVICE_CREATE",
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary: `Thêm dịch vụ ${saved.name}`,
+    beforeData: null,
+    afterData: serviceSnapshot(saved),
+  });
+  return saved;
 }
 
-async function updateService(id, payload) {
+async function updateService(id, payload, actor) {
   const existing = await prisma.service.findUnique({ where: { id } });
   if (!existing) {
     throw new AppError("Service not found", 404);
@@ -220,10 +250,20 @@ async function updateService(id, payload) {
     include: serviceInclude,
   });
 
-  return serializeService(service);
+  const saved = serializeService(service);
+  await logService({
+    actorUserId: actor?.userId,
+    action: "SERVICE_UPDATE",
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary: `Sửa dịch vụ ${saved.name}`,
+    beforeData: serviceSnapshot(existing),
+    afterData: serviceSnapshot(saved),
+  });
+  return saved;
 }
 
-async function changeServiceStatus(id, status) {
+async function changeServiceStatus(id, status, actor) {
   const existing = await prisma.service.findUnique({ where: { id } });
   if (!existing) {
     throw new AppError("Service not found", 404);
@@ -235,10 +275,20 @@ async function changeServiceStatus(id, status) {
     include: serviceInclude,
   });
 
-  return serializeService(service);
+  const saved = serializeService(service);
+  await logService({
+    actorUserId: actor?.userId,
+    action: "SERVICE_UPDATE",
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary: `Đổi trạng thái dịch vụ ${saved.name}`,
+    beforeData: { status: existing.status, name: existing.name },
+    afterData: { status: saved.status, name: saved.name },
+  });
+  return saved;
 }
 
-async function deleteService(id) {
+async function deleteService(id, actor) {
   const service = await prisma.service.findUnique({
     where: { id },
     include: {
@@ -271,6 +321,15 @@ async function deleteService(id) {
   }
 
   await prisma.service.delete({ where: { id } });
+  await logService({
+    actorUserId: actor?.userId,
+    action: "SERVICE_DELETE",
+    targetId: id,
+    targetLabel: service.name,
+    summary: `Xóa dịch vụ ${service.name}`,
+    beforeData: serviceSnapshot(service),
+    afterData: null,
+  });
 }
 
 module.exports = {

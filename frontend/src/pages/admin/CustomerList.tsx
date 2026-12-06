@@ -117,7 +117,7 @@ export default function CustomerList() {
                   <span
                     className={`rounded-full px-3 py-1 text-xs ${
                       customer.accountStatus === "ACTIVE"
-                        ? "bg-spa-primary/10 text-spa-primary"
+                        ? "bg-green-100 text-green-700"
                         : "bg-black/5 text-spa-muted"
                     }`}
                   >
@@ -126,9 +126,14 @@ export default function CustomerList() {
                 </td>
                 <td className="px-4 py-3">{customer.bookingCount}</td>
                 <td className="px-4 py-3">
-                  <Link to={`/admin/customers/${customer.id}`} className="text-spa-primary">
-                    Xem
-                  </Link>
+                  <div className="flex flex-wrap gap-3">
+                    <Link to={`/admin/customers/${customer.id}`} className="text-spa-primary">
+                      Xem
+                    </Link>
+                    <Link to={`/admin/customers/${customer.id}/edit`} className="text-spa-primary">
+                      Sửa
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}

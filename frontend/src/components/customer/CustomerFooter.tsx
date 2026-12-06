@@ -2,30 +2,25 @@ import { Link, useLocation } from "react-router-dom";
 import { phoneHref } from "../../utils/homeSettings";
 import { useAuth } from "../../contexts/AuthContext";
 import { useHomeContent } from "../../contexts/HomeContentContext";
+import { useSpaPaths } from "../../hooks/useSpaPaths";
 
 export default function CustomerFooter() {
   const { user } = useAuth();
   const location = useLocation();
   const { settings } = useHomeContent();
-  const isCustomerArea = location.pathname.startsWith("/customer") && user?.role === "CUSTOMER";
+  const paths = useSpaPaths();
+  const isCustomer = user?.role === "CUSTOMER";
+  const infoBase = location.pathname.startsWith("/customer") && isCustomer ? "/customer" : "";
 
-  const quickLinks = isCustomerArea
-    ? [
-        { to: "/customer/dashboard", label: "Trang chủ" },
-        { to: "/customer/services", label: "Dịch vụ" },
-        { to: "/customer/bookings/new", label: "Đặt lịch" },
-        { to: "/customer/policy", label: "Chính sách bảo mật" },
-        { to: "/customer/terms", label: "Điều khoản sử dụng" },
-        { to: "/customer/careers", label: "Tuyển dụng" },
-      ]
-    : [
-        { to: "/home", label: "Trang chủ" },
-        { to: "/home#services", label: "Dịch vụ" },
-        { to: user?.role === "CUSTOMER" ? "/customer/bookings/new" : "/login", label: "Đặt lịch" },
-        { to: "/policy", label: "Chính sách bảo mật" },
-        { to: "/terms", label: "Điều khoản sử dụng" },
-        { to: "/careers", label: "Tuyển dụng" },
-      ];
+  const quickLinks = [
+    { to: paths.home, label: "Trang chủ" },
+    { to: paths.services, label: "Dịch vụ" },
+    { to: paths.bookingsNew, label: "Đặt lịch" },
+    { to: paths.promotions, label: "Ưu đãi" },
+    { to: `${infoBase}/policy`, label: "Chính sách bảo mật" },
+    { to: `${infoBase}/terms`, label: "Điều khoản sử dụng" },
+    { to: `${infoBase}/careers`, label: "Tuyển dụng" },
+  ];
 
   const socials = [
     { label: "Facebook", href: settings.facebook },

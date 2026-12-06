@@ -10,6 +10,16 @@ import type {
   PaginatedCoupons,
 } from "../types/coupon";
 
+export type PublicPromotion = {
+  id: string;
+  name: string;
+  description: string | null;
+  discountLabel: string;
+  startDate: string;
+  endDate: string;
+  minOrderAmount: number | null;
+};
+
 export async function fetchCoupons(params: {
   page?: number;
   limit?: number;
@@ -57,6 +67,11 @@ export async function searchCouponCustomers(search: string) {
   const { data } = await api.get<ApiSuccess<CouponSearchCustomer[]>>("/coupons/customers/search", {
     params: { search },
   });
+  return data.data;
+}
+
+export async function fetchPublicPromotions() {
+  const { data } = await api.get<ApiSuccess<PublicPromotion[]>>("/coupons/public");
   return data.data;
 }
 

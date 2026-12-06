@@ -6,7 +6,7 @@ export const INFO_PAGES = {
     sections: [
       {
         heading: "Thông tin chúng tôi thu thập",
-        body: "Họ tên, số điện thoại, email, lịch sử đặt lịch và hồ sơ điều trị phục vụ việc chăm sóc và liên hệ xác nhận lịch hẹn.",
+        body: "Họ tên, số điện thoại, email và lịch sử đặt lịch phục vụ việc chăm sóc và liên hệ xác nhận lịch hẹn.",
       },
       {
         heading: "Mục đích sử dụng",

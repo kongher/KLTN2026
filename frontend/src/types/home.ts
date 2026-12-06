@@ -81,6 +81,7 @@ export type HomeSettings = {
   bannerSlides: HomeBannerSlide[];
   aboutPoints: AboutPoint[];
   aboutStats: AboutStat[];
+  aboutGallery: GalleryItem[];
   gallery: GalleryItem[];
   testimonials: HomeTestimonial[];
   promotions: HomePromotion[];

@@ -74,6 +74,30 @@ const forgotPassword = validate((req) => {
   return errors;
 });
 
+const verifyPasswordResetOtp = validate((req) => {
+  const errors = [];
+  const { email, otp } = req.body || {};
+
+  if (!isEmail(email)) {
+    errors.push("A valid email is required");
+  }
+
+  const code = String(otp ?? "").trim();
+  if (!/^\d{6}$/.test(code)) {
+    errors.push("A 6-digit verification code is required");
+  }
+
+  return errors;
+});
+
+const resendPasswordResetOtp = validate((req) => {
+  const errors = [];
+  if (!isEmail(req.body?.email)) {
+    errors.push("A valid email is required");
+  }
+  return errors;
+});
+
 const resetPassword = validate((req) => {
   const errors = [];
   const { token, newPassword } = req.body || {};
@@ -81,6 +105,19 @@ const resetPassword = validate((req) => {
   if (!isNonEmptyString(token)) {
     errors.push("Reset token is required");
   }
+
+  if (!isPassword(newPassword)) {
+    errors.push(
+      "Password must be 8-72 characters and include at least one letter and one number"
+    );
+  }
+
+  return errors;
+});
+
+const setInitialPassword = validate((req) => {
+  const errors = [];
+  const { newPassword } = req.body || {};
 
   if (!isPassword(newPassword)) {
     errors.push(
@@ -118,6 +155,9 @@ module.exports = {
   resendEmailOtp,
   login,
   forgotPassword,
+  verifyPasswordResetOtp,
+  resendPasswordResetOtp,
   resetPassword,
+  setInitialPassword,
   changePassword,
 };

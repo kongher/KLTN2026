@@ -12,4 +12,11 @@ router.get(
   adminController.accessCheck
 );
 
+router.get(
+  "/accounts",
+  authenticate,
+  authorizeRole("ADMIN"),
+  adminController.listAccounts
+);
+
 module.exports = router;

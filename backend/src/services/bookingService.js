@@ -15,7 +15,7 @@ const {
 } = require("./inboxNotificationService");
 const { allocateBookingCode } = require("./bookingCodeService");
 
-const ACTIVE_BOOKING_STATUSES = ["PENDING", "CONFIRMED"];
+const ACTIVE_BOOKING_STATUSES = ["PENDING_PAYMENT", "PENDING", "CONFIRMED", "IN_PROGRESS"];
 
 function normalizeTime(value) {
   const trimmed = String(value).trim();
@@ -83,6 +83,28 @@ function serializeBooking(booking) {
     status: booking.status,
     note: booking.note,
     totalPrice: Number(booking.totalPrice),
+    paidAmount: Number(booking.paidAmount ?? 0),
+    remainingAmount: Number(booking.remainingAmount ?? booking.totalPrice),
+    paymentStatus: booking.paymentStatus || "UNPAID",
+    paymentMethod: booking.paymentMethod || null,
+    cancelReason: booking.cancelReason || null,
+    cancelledAt: booking.cancelledAt || null,
+    cancelledByRole: booking.cancelledByRole || null,
+    cancelledBy: booking.cancelledBy
+      ? {
+          id: booking.cancelledBy.id,
+          name: booking.cancelledBy.name,
+        }
+      : null,
+    rejectReason: booking.rejectReason || null,
+    rejectedAt: booking.rejectedAt || null,
+    rejectedByRole: booking.rejectedByRole || null,
+    rejectedBy: booking.rejectedBy
+      ? {
+          id: booking.rejectedBy.id,
+          name: booking.rejectedBy.name,
+        }
+      : null,
     createdAt: booking.createdAt,
     updatedAt: booking.updatedAt,
     service: booking.service
@@ -138,7 +160,61 @@ const bookingInclude = {
   reviews: {
     select: { id: true, rating: true, status: true },
   },
+  cancelledBy: {
+    select: { id: true, name: true },
+  },
+  rejectedBy: {
+    select: { id: true, name: true },
+  },
 };
+
+function normalizeCancelReason(value, { required }) {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    if (required) {
+      throw new AppError("Vui lòng chọn hoặc nhập lý do hủy lịch", 400);
+    }
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    throw new AppError("cancelReason must be a string", 400);
+  }
+
+  const reason = value.trim();
+  if (reason.length > 500) {
+    throw new AppError("Lý do hủy tối đa 500 ký tự", 400);
+  }
+  return reason;
+}
+
+function cancellationFields(userId, role, cancelReason) {
+  return {
+    cancelReason,
+    cancelledById: userId,
+    cancelledByRole: role,
+    cancelledAt: new Date(),
+  };
+}
+
+function normalizeRejectReason(value) {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new AppError("Vui lòng chọn hoặc nhập lý do từ chối lịch", 400);
+  }
+  const reason = value.trim();
+  if (reason.length > 500) {
+    throw new AppError("Lý do từ chối tối đa 500 ký tự", 400);
+  }
+  return reason;
+}
+
+function rejectionFields(userId, role, rejectReason) {
+  return {
+    rejectReason,
+    rejectedById: userId,
+    rejectedByRole: role,
+    rejectedAt: new Date(),
+  };
+}
 
 async function findCustomerByUserId(userId) {
   const customer = await prisma.customer.findUnique({
@@ -283,7 +359,15 @@ async function getAvailableStaff({ serviceId, bookingDate }) {
     where: {
       status: "ACTIVE",
       user: { status: "ACTIVE" },
-      staffServices: { some: { serviceId } },
+      staffServices: {
+        some: {
+          serviceId,
+          service: {
+            status: "ACTIVE",
+            category: { status: "ACTIVE" },
+          },
+        },
+      },
     },
     include: {
       user: {
@@ -442,22 +526,22 @@ async function createBooking(userId, payload) {
         bookingDate: parseDateOnly(bookingDate),
         startTime,
         endTime,
-        status: "PENDING",
+        status: "PENDING_PAYMENT",
         note: payload.note?.trim() || null,
         totalPrice,
+        paidAmount: 0,
+        remainingAmount: totalPrice,
+        paymentStatus: "UNPAID",
       },
       include: bookingInclude,
     });
   });
 
-  void notifyNewBookingCreated(booking).catch((error) => {
-    console.error("Failed to create booking inbox notifications:", error.message);
-  });
-
   return serializeBooking(booking);
 }
 
-async function cancelBooking(id, userId) {
+async function cancelBooking(id, userId, body = {}) {
+  const cancelReason = normalizeCancelReason(body.cancelReason, { required: false });
   const customer = await findCustomerByUserId(userId);
   const booking = await prisma.booking.findUnique({
     where: { id },
@@ -472,13 +556,16 @@ async function cancelBooking(id, userId) {
     throw new AppError("Forbidden: insufficient permissions", 403);
   }
 
-  if (booking.status !== "PENDING") {
-    throw new AppError("Only PENDING bookings can be cancelled by customer", 400);
+  if (booking.status !== "PENDING" && booking.status !== "PENDING_PAYMENT") {
+    throw new AppError("Only unpaid or pending bookings can be cancelled by customer", 400);
   }
 
   const updated = await prisma.booking.update({
     where: { id },
-    data: { status: "CANCELLED" },
+    data: {
+      status: "CANCELLED",
+      ...cancellationFields(userId, "CUSTOMER", cancelReason),
+    },
     include: bookingInclude,
   });
 
@@ -500,18 +587,23 @@ async function findStaffByUserId(userId) {
 }
 
 const STAFF_VISIBLE_STATUSES = [
+  "PENDING_PAYMENT",
   "PENDING",
   "CONFIRMED",
+  "IN_PROGRESS",
   "COMPLETED",
   "CANCELLED",
   "REJECTED",
+  "NO_SHOW",
 ];
 
 const STAFF_TRANSITIONS = {
-  confirm: { from: "PENDING", to: "CONFIRMED" },
-  reject: { from: "PENDING", to: "REJECTED" },
-  cancel: { from: "CONFIRMED", to: "CANCELLED" },
-  complete: { from: "CONFIRMED", to: "COMPLETED" },
+  confirm: { from: ["PENDING"], to: "CONFIRMED" },
+  reject: { from: ["PENDING"], to: "REJECTED" },
+  start: { from: ["CONFIRMED"], to: "IN_PROGRESS" },
+  complete: { from: ["IN_PROGRESS"], to: "COMPLETED" },
+  noShow: { from: ["CONFIRMED", "IN_PROGRESS"], to: "NO_SHOW" },
+  cancel: { from: ["CONFIRMED", "IN_PROGRESS"], to: "CANCELLED" },
 };
 
 async function listStaffBookings(query, userId) {
@@ -608,11 +700,15 @@ async function countPendingAdminBookings() {
   });
 }
 
-async function transitionStaffBooking(id, userId, action) {
+async function transitionStaffBooking(id, userId, action, body = {}) {
   const transition = STAFF_TRANSITIONS[action];
   if (!transition) {
     throw new AppError("Invalid booking action", 400);
   }
+
+  const cancelReason =
+    action === "cancel" ? normalizeCancelReason(body.cancelReason, { required: true }) : null;
+  const rejectReason = action === "reject" ? normalizeRejectReason(body.rejectReason) : null;
 
   const staff = await findStaffByUserId(userId);
   const booking = await prisma.booking.findUnique({
@@ -628,7 +724,7 @@ async function transitionStaffBooking(id, userId, action) {
     throw new AppError("Forbidden: insufficient permissions", 403);
   }
 
-  if (booking.status !== transition.from) {
+  if (!transition.from.includes(booking.status)) {
     throw new AppError(
       `Invalid status transition: ${booking.status} cannot be changed to ${transition.to}`,
       400
@@ -637,7 +733,14 @@ async function transitionStaffBooking(id, userId, action) {
 
   const updated = await prisma.booking.update({
     where: { id },
-    data: { status: transition.to },
+    data: {
+      status: transition.to,
+      ...(transition.to === "COMPLETED" ? { completedAt: new Date() } : {}),
+      ...(transition.to === "CANCELLED"
+        ? cancellationFields(userId, "STAFF", cancelReason)
+        : {}),
+      ...(transition.to === "REJECTED" ? rejectionFields(userId, "STAFF", rejectReason) : {}),
+    },
     include: bookingInclude,
   });
 
@@ -673,6 +776,9 @@ async function listAdminBookings(query) {
 
   if (query.status && query.status !== "ALL") {
     where.status = query.status;
+  }
+  if (query.paymentStatus && query.paymentStatus !== "ALL") {
+    where.paymentStatus = query.paymentStatus;
   }
 
   const search = query.search?.trim();
@@ -728,6 +834,35 @@ async function listAdminBookings(query) {
   };
 }
 
+async function cancelAdminBooking(id, userId, body = {}) {
+  const cancelReason = normalizeCancelReason(body.cancelReason, { required: true });
+  const booking = await prisma.booking.findUnique({
+    where: { id },
+    include: bookingInclude,
+  });
+
+  if (!booking) {
+    throw new AppError("Booking not found", 404);
+  }
+
+  if (!["PENDING_PAYMENT", "PENDING", "CONFIRMED", "IN_PROGRESS"].includes(booking.status)) {
+    throw new AppError("Only pending or confirmed bookings can be cancelled", 400);
+  }
+
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: {
+      status: "CANCELLED",
+      ...cancellationFields(userId, "ADMIN", cancelReason),
+    },
+    include: bookingInclude,
+  });
+
+  await releaseCustomerCouponForBooking(id);
+
+  return serializeBooking(updated);
+}
+
 async function getAdminBookingById(id) {
   const booking = await prisma.booking.findUnique({
     where: { id },
@@ -752,6 +887,7 @@ module.exports = {
   getStaffBookingById,
   transitionStaffBooking,
   listAdminBookings,
+  cancelAdminBooking,
   getAdminBookingById,
   countPendingStaffBookings,
   countPendingAdminBookings,

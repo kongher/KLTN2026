@@ -13,8 +13,19 @@ type NavGroup = {
 
 const dashboardItem: NavItem = { to: "/admin/dashboard", label: "Dashboard", end: true };
 const bookingItem: NavItem = { to: "/admin/bookings", label: "Quản lý Lịch hẹn" };
+const paymentsItem: NavItem = { to: "/admin/payments", label: "Thanh toán" };
+const activityItem: NavItem = { to: "/admin/activity", label: "Lịch sử hoạt động" };
 
 const navGroups: NavGroup[] = [
+  {
+    id: "home-settings",
+    label: "Cài đặt trang chủ",
+    items: [
+      { to: "/admin/settings/contact", label: "Thông tin liên hệ" },
+      { to: "/admin/settings/about", label: "Về chúng tôi" },
+      { to: "/admin/settings/banner", label: "Banner" },
+    ],
+  },
   {
     id: "staff",
     label: "Nhân sự",
@@ -31,7 +42,6 @@ const navGroups: NavGroup[] = [
     items: [
       { to: "/admin/services", label: "Dịch vụ" },
       { to: "/admin/categories", label: "Danh mục" },
-      { to: "/admin/treatments", label: "Điều trị" },
       { to: "/admin/reviews", label: "Đánh giá" },
     ],
   },
@@ -122,6 +132,20 @@ export default function AdminLayout() {
             {bookingItem.label}
           </NavLink>
           <NavLink
+            to={paymentsItem.to}
+            onClick={() => setMenuOpen(false)}
+            className={({ isActive }) => linkClass(isActive)}
+          >
+            {paymentsItem.label}
+          </NavLink>
+          <NavLink
+            to={activityItem.to}
+            onClick={() => setMenuOpen(false)}
+            className={({ isActive }) => linkClass(isActive)}
+          >
+            {activityItem.label}
+          </NavLink>
+          <NavLink
             to={communicationItem.to}
             onClick={() => setMenuOpen(false)}
             className={({ isActive }) => linkClass(isActive)}
@@ -135,14 +159,6 @@ export default function AdminLayout() {
           >
             {couponItem.label}
           </NavLink>
-          <NavLink
-            to="/admin/settings"
-            onClick={() => setMenuOpen(false)}
-            className={({ isActive }) => linkClass(isActive)}
-          >
-            Cài đặt trang chủ
-          </NavLink>
-
           {navGroups.map((group) => {
             const open = Boolean(expanded[group.id]);
             const active = groupIsActive(location.pathname, group.items);

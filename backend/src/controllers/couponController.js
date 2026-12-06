@@ -3,7 +3,7 @@ const { success } = require("../utils/apiResponse");
 const couponService = require("../services/couponService");
 
 const create = asyncHandler(async (req, res) => {
-  const data = await couponService.createCouponAndAssign(req.body);
+  const data = await couponService.createCouponAndAssign(req.body, req.user);
   return success(res, "Coupon created and assigned", data, 201);
 });
 
@@ -18,12 +18,12 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 const update = asyncHandler(async (req, res) => {
-  const data = await couponService.updateCoupon(req.params.id, req.body);
+  const data = await couponService.updateCoupon(req.params.id, req.body, req.user);
   return success(res, "Coupon updated", data);
 });
 
 const patchStatus = asyncHandler(async (req, res) => {
-  const data = await couponService.patchCouponStatus(req.params.id, req.body.status);
+  const data = await couponService.patchCouponStatus(req.params.id, req.body.status, req.user);
   return success(res, "Coupon status updated", data);
 });
 
@@ -40,6 +40,11 @@ const retryEmails = asyncHandler(async (req, res) => {
 const searchCustomers = asyncHandler(async (req, res) => {
   const data = await couponService.searchCustomers(req.query);
   return success(res, "Customers fetched", data);
+});
+
+const publicList = asyncHandler(async (req, res) => {
+  const data = await couponService.listPublicPromotions();
+  return success(res, "Public promotions fetched", data);
 });
 
 const myCoupons = asyncHandler(async (req, res) => {
@@ -72,4 +77,5 @@ module.exports = {
   myCoupons,
   available,
   apply,
+  publicList,
 };

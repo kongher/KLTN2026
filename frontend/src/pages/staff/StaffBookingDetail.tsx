@@ -1,34 +1,44 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Avatar from "../../components/Avatar";
+import CancelBookingDialog from "../../components/CancelBookingDialog";
+import RejectBookingDialog from "../../components/RejectBookingDialog";
+import CancelReasonNote from "../../components/CancelReasonNote";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import {
   cancelStaffBooking,
   completeStaffBooking,
   confirmStaffBooking,
   fetchStaffBooking,
+  markStaffBookingNoShow,
   rejectStaffBooking,
+  startStaffBooking,
 } from "../../services/bookingService";
 import { fetchReview } from "../../services/reviewService";
 import type { Booking, BookingStatus } from "../../types/booking";
 import type { ServiceReview } from "../../types/review";
 import { formatDuration, formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
-import { BOOKING_STATUS_LABEL } from "../../utils/statusLabels";
+import PaymentCollectDialog from "../../components/PaymentCollectDialog";
+import { recordManualPayment } from "../../services/paymentService";
+import { BOOKING_PAYMENT_STATUS_LABEL, BOOKING_STATUS_LABEL } from "../../utils/statusLabels";
 
 function formatTime(value: string) {
   return value.slice(0, 5);
 }
 
 function statusClass(status: BookingStatus) {
+  if (status === "PENDING_PAYMENT") return "bg-orange-50 text-orange-900";
   if (status === "PENDING") return "bg-amber-50 text-amber-800";
   if (status === "CONFIRMED") return "bg-spa-primary/10 text-spa-primary";
-  if (status === "COMPLETED") return "bg-spa-dark/10 text-spa-dark";
+  if (status === "IN_PROGRESS") return "bg-sky-100 text-sky-800";
+  if (status === "COMPLETED") return "bg-green-100 text-green-700";
+  if (status === "NO_SHOW") return "bg-rose-50 text-rose-700";
   if (status === "CANCELLED") return "bg-black/5 text-spa-muted";
   return "bg-rose-50 text-rose-700";
 }
 
-type BookingAction = "confirm" | "reject" | "cancel" | "complete";
+type BookingAction = "confirm" | "reject" | "cancel" | "start" | "complete" | "noShow";
 
 const ACTION_COPY: Record<
   BookingAction,
@@ -52,11 +62,23 @@ const ACTION_COPY: Record<
     confirmLabel: "Hủy lịch",
     tone: "warning",
   },
+  start: {
+    title: "Bắt đầu thực hiện dịch vụ?",
+    description: "Lịch chuyển sang Đang thực hiện. Trạng thái thanh toán không đổi.",
+    confirmLabel: "Bắt đầu",
+    tone: "default",
+  },
   complete: {
-    title: "Hoàn thành lịch hẹn?",
-    description: "Đánh dấu lịch hẹn đã hoàn tất sau khi khách đã sử dụng dịch vụ.",
+    title: "Hoàn thành dịch vụ?",
+    description: "Đánh dấu lịch đã hoàn thành. Khách có thể thanh toán ngay hoặc thanh toán sau.",
     confirmLabel: "Hoàn thành",
     tone: "default",
+  },
+  noShow: {
+    title: "Khách không đến?",
+    description: "Lịch chuyển sang Khách không đến. Giao dịch đã ghi nhận vẫn được giữ.",
+    confirmLabel: "Xác nhận vắng mặt",
+    tone: "warning",
   },
 };
 
@@ -68,6 +90,7 @@ export default function StaffBookingDetail() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pendingAction, setPendingAction] = useState<BookingAction | null>(null);
+  const [payOpen, setPayOpen] = useState(false);
   const [review, setReview] = useState<ServiceReview | null>(null);
 
   async function load() {
@@ -100,18 +123,23 @@ export default function StaffBookingDetail() {
       .catch(() => setReview(null));
   }, [booking?.hasReview, booking?.reviewId]);
 
-  async function runPendingAction() {
+  async function runPendingAction(reason?: string) {
     if (!booking || !pendingAction) return;
     setBusy(true);
     setMessage("");
     try {
       const runners = {
         confirm: confirmStaffBooking,
-        reject: rejectStaffBooking,
-        cancel: cancelStaffBooking,
+        start: startStaffBooking,
         complete: completeStaffBooking,
+        noShow: markStaffBookingNoShow,
       };
-      const updated = await runners[pendingAction](booking.id);
+      const updated =
+        pendingAction === "cancel"
+          ? await cancelStaffBooking(booking.id, reason || "")
+          : pendingAction === "reject"
+            ? await rejectStaffBooking(booking.id, reason || "")
+            : await runners[pendingAction](booking.id);
       setBooking(updated);
       setMessage(`Đã ${ACTION_COPY[pendingAction].confirmLabel.toLowerCase()} lịch hẹn`);
       setError("");
@@ -143,6 +171,19 @@ export default function StaffBookingDetail() {
     return <p className="text-spa-muted">Không tìm thấy lịch hẹn.</p>;
   }
 
+  const canCollect =
+    (booking.remainingAmount ?? 0) > 0 &&
+    ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "NO_SHOW"].includes(booking.status) &&
+    booking.paymentStatus !== "REFUNDED" &&
+    booking.paymentStatus !== "PARTIALLY_REFUNDED";
+  const simpleAction =
+    pendingAction === "confirm" ||
+    pendingAction === "start" ||
+    pendingAction === "complete" ||
+    pendingAction === "noShow"
+      ? pendingAction
+      : null;
+
   return (
     <section className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -152,7 +193,7 @@ export default function StaffBookingDetail() {
             {booking.service?.name || "Lịch hẹn"}
           </h2>
           <p className="mt-2 text-sm text-spa-muted">
-            Bạn là nhân viên phụ trách — xác nhận hoặc từ chối lịch mới, sau đó hoàn thành ca khi làm xong.
+            Xác nhận lịch, bắt đầu và hoàn thành dịch vụ. Thanh toán được ghi nhận riêng khi đã nhận tiền.
           </p>
         </div>
         <Link to="/staff/bookings" className="rounded-full border px-5 py-2.5 text-sm">
@@ -170,6 +211,23 @@ export default function StaffBookingDetail() {
           </span>
           <p className="text-lg font-semibold text-spa-dark">{formatPrice(booking.totalPrice)}</p>
         </div>
+
+        <dl className="mt-4 grid gap-2 rounded-xl bg-spa-bg/60 px-4 py-3 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-spa-muted">Đã thanh toán</dt>
+            <dd className="font-medium">{formatPrice(booking.paidAmount ?? 0)}</dd>
+          </div>
+          <div>
+            <dt className="text-spa-muted">Còn lại</dt>
+            <dd className="font-medium">{formatPrice(booking.remainingAmount ?? 0)}</dd>
+          </div>
+          <div>
+            <dt className="text-spa-muted">Trạng thái TT</dt>
+            <dd className="font-medium">
+              {booking.paymentStatus ? BOOKING_PAYMENT_STATUS_LABEL[booking.paymentStatus] : "—"}
+            </dd>
+          </div>
+        </dl>
 
         <dl className="mt-6 grid gap-4 sm:grid-cols-2">
           <div>
@@ -201,6 +259,12 @@ export default function StaffBookingDetail() {
             <dt className="text-xs uppercase tracking-wide text-spa-muted">Ghi chú</dt>
             <dd className="mt-1 text-spa-dark">{booking.note || "—"}</dd>
           </div>
+          {(booking.status === "CANCELLED" && booking.cancelReason) ||
+          (booking.status === "REJECTED" && booking.rejectReason) ? (
+            <div className="sm:col-span-2">
+              <CancelReasonNote booking={booking} />
+            </div>
+          ) : null}
         </dl>
 
         <div className="mt-6 flex items-center gap-3 border-t border-black/5 pt-6">
@@ -214,6 +278,16 @@ export default function StaffBookingDetail() {
         </div>
 
         <div className="mt-6 flex flex-wrap gap-3 border-t border-black/5 pt-6">
+          {canCollect ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setPayOpen(true)}
+              className="rounded-full border border-spa-primary/30 px-5 py-2.5 text-spa-dark hover:bg-spa-primary/10 disabled:opacity-50"
+            >
+              Xác nhận thanh toán
+            </button>
+          ) : null}
           {booking.status === "PENDING" ? (
             <>
               <button
@@ -239,10 +313,18 @@ export default function StaffBookingDetail() {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => setPendingAction("complete")}
+                onClick={() => setPendingAction("start")}
                 className="rounded-full bg-spa-primary px-5 py-2.5 text-white hover:bg-spa-dark disabled:opacity-50"
               >
-                Hoàn thành
+                Bắt đầu thực hiện
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPendingAction("noShow")}
+                className="rounded-full border px-5 py-2.5 disabled:opacity-50"
+              >
+                Khách không đến
               </button>
               <button
                 type="button"
@@ -254,13 +336,33 @@ export default function StaffBookingDetail() {
               </button>
             </>
           ) : null}
-          {booking.status === "COMPLETED" ? (
-            <Link
-              to="/staff/treatments"
-              className="rounded-full border border-spa-primary/30 px-5 py-2.5 text-spa-primary"
-            >
-              Tạo hồ sơ điều trị
-            </Link>
+          {booking.status === "IN_PROGRESS" ? (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPendingAction("complete")}
+                className="rounded-full bg-spa-primary px-5 py-2.5 text-white hover:bg-spa-dark disabled:opacity-50"
+              >
+                Hoàn thành
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPendingAction("noShow")}
+                className="rounded-full border px-5 py-2.5 disabled:opacity-50"
+              >
+                Khách không đến
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPendingAction("cancel")}
+                className="rounded-full border px-5 py-2.5 disabled:opacity-50"
+              >
+                Hủy lịch
+              </button>
+            </>
           ) : null}
         </div>
       </div>
@@ -283,13 +385,53 @@ export default function StaffBookingDetail() {
       ) : null}
 
       <ConfirmDialog
-        open={Boolean(pendingAction)}
-        title={pendingAction ? ACTION_COPY[pendingAction].title : ""}
-        description={pendingAction ? ACTION_COPY[pendingAction].description : ""}
-        confirmLabel={pendingAction ? ACTION_COPY[pendingAction].confirmLabel : "Xác nhận"}
-        tone={pendingAction ? ACTION_COPY[pendingAction].tone : "default"}
+        open={simpleAction !== null}
+        title={simpleAction ? ACTION_COPY[simpleAction].title : ""}
+        description={simpleAction ? ACTION_COPY[simpleAction].description : ""}
+        confirmLabel={simpleAction ? ACTION_COPY[simpleAction].confirmLabel : "Xác nhận"}
+        tone={simpleAction ? ACTION_COPY[simpleAction].tone : "default"}
         loading={busy}
         onConfirm={() => void runPendingAction()}
+        onCancel={() => setPendingAction(null)}
+      />
+
+      <PaymentCollectDialog
+        open={payOpen}
+        total={booking.totalPrice}
+        remaining={booking.remainingAmount ?? booking.totalPrice}
+        loading={busy}
+        error={error}
+        onCancel={() => setPayOpen(false)}
+        onConfirm={(payload) => {
+          setBusy(true);
+          setMessage("");
+          void recordManualPayment(booking.id, payload)
+            .then(async () => {
+              setMessage("Đã ghi nhận thanh toán");
+              setPayOpen(false);
+              setError("");
+              await load();
+            })
+            .catch((err) => setError(getErrorMessage(err, "Không ghi nhận được thanh toán")))
+            .finally(() => setBusy(false));
+        }}
+      />
+
+      <RejectBookingDialog
+        open={pendingAction === "reject"}
+        description={ACTION_COPY.reject.description}
+        loading={busy}
+        onConfirm={(rejectReason) => void runPendingAction(rejectReason)}
+        onCancel={() => setPendingAction(null)}
+      />
+
+      <CancelBookingDialog
+        open={pendingAction === "cancel"}
+        title={ACTION_COPY.cancel.title}
+        description={ACTION_COPY.cancel.description}
+        role="STAFF"
+        loading={busy}
+        onConfirm={(cancelReason) => void runPendingAction(cancelReason)}
         onCancel={() => setPendingAction(null)}
       />
     </section>

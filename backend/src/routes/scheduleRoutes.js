@@ -22,6 +22,14 @@ router.post(
   scheduleController.create
 );
 
+router.post(
+  "/repeat",
+  authenticate,
+  authorizeRole("ADMIN"),
+  scheduleValidator.repeat,
+  scheduleController.repeat
+);
+
 router.get(
   "/:id",
   authenticate,

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchAdminBookings } from "../services/bookingService";
 import type { StaffSchedule } from "../types/schedule";
-import { formatDateVi, formatTimeHm } from "../utils/statusLabels";
+import { formatDateWithWeekday, formatShiftRange, formatTimeHm } from "../utils/statusLabels";
 import { buildShiftTimeSlots } from "../utils/timeSlots";
 import { getErrorMessage } from "../utils/getErrorMessage";
 
@@ -82,8 +82,7 @@ export default function ScheduleDayDetailModal({
         <div className="border-b border-black/5 px-6 py-4">
           <h3 className="text-lg font-semibold text-spa-dark">Chi tiết ca làm việc</h3>
           <p className="mt-1 text-sm text-spa-muted">
-            Ngày {formatDateVi(schedule.date)} · {formatTimeHm(schedule.startTime)}–
-            {formatTimeHm(schedule.endTime)}
+            {formatDateWithWeekday(schedule.date)} · {formatShiftRange(schedule.startTime, schedule.endTime)}
           </p>
         </div>
 

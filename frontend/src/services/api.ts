@@ -39,6 +39,21 @@ api.interceptors.response.use(
         clearStoredToken();
         window.dispatchEvent(new Event("auth:unauthorized"));
       }
+
+      const apiCode =
+        error.response?.data &&
+        typeof error.response.data === "object" &&
+        "code" in error.response.data
+          ? String((error.response.data as { code?: string }).code)
+          : "";
+
+      if (
+        status === 403 &&
+        apiCode === "MUST_CHANGE_PASSWORD" &&
+        !window.location.pathname.startsWith("/staff/first-login-password")
+      ) {
+        window.location.assign("/staff/first-login-password");
+      }
     }
 
     return Promise.reject(error);

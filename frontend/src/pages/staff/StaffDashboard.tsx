@@ -41,12 +41,6 @@ export default function StaffDashboard() {
           <CountBadge count={pendingCount} />
         </Link>
         <Link
-          to="/staff/treatments"
-          className="inline-flex rounded-full border px-5 py-2.5"
-        >
-          Hồ sơ điều trị
-        </Link>
-        <Link
           to="/staff/schedule"
           className="inline-flex rounded-full border px-5 py-2.5"
         >

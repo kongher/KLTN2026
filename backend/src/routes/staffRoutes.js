@@ -16,6 +16,32 @@ router.put(
   staffValidator.updateProfile,
   staffController.updateProfile
 );
+router.get(
+  "/profile/email-change",
+  authenticate,
+  authorizeRole("STAFF"),
+  staffController.getMyEmailChange
+);
+router.post(
+  "/profile/email-change",
+  authenticate,
+  authorizeRole("STAFF"),
+  staffValidator.emailChange,
+  staffController.requestMyEmailChange
+);
+router.post(
+  "/profile/email-change/verify",
+  authenticate,
+  authorizeRole("STAFF"),
+  staffValidator.verifyEmailChange,
+  staffController.verifyMyEmailChange
+);
+router.post(
+  "/profile/email-change/resend",
+  authenticate,
+  authorizeRole("STAFF"),
+  staffController.resendMyEmailChange
+);
 
 router.get("/", authenticate, authorizeRole("ADMIN"), staffController.list);
 router.post(
@@ -56,6 +82,13 @@ router.get(
   authorizeRole("ADMIN"),
   staffValidator.idParam,
   staffController.getById
+);
+router.post(
+  "/:id/email-change",
+  authenticate,
+  authorizeRole("ADMIN"),
+  staffValidator.emailChange,
+  staffController.requestStaffEmailChange
 );
 router.put(
   "/:id",

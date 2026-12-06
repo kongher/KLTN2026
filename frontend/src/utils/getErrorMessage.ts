@@ -13,6 +13,9 @@ const API_MESSAGE_VI: Record<string, string> = {
     "Không thể gửi email xác thực. Vui lòng thử lại sau.",
   "Email service is not available. Please try again later.":
     "Dịch vụ email chưa được cấu hình. Vui lòng thử lại sau.",
+  "No account found with this email": "Không tìm thấy tài khoản với email này",
+  "Verification has expired. Please request a new code from the forgot password page.":
+    "Mã OTP đã hết hạn. Vui lòng gửi lại từ trang quên mật khẩu.",
   "Invalid credentials": "Email/SĐT hoặc mật khẩu không đúng",
   "Account is locked": "Tài khoản đã bị khóa hãy liên hệ admin.",
   "Coupon code already exists": "Mã giảm giá đã tồn tại, vui lòng chọn mã khác",

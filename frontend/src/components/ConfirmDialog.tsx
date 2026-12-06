@@ -33,7 +33,7 @@ export default function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
       onClick={loading ? undefined : onCancel}
     >
       <div
@@ -46,7 +46,7 @@ export default function ConfirmDialog({
         <h3 id="confirm-dialog-title" className="text-lg font-semibold text-spa-dark">
           {title}
         </h3>
-        <p className="mt-3 text-sm leading-6 text-spa-muted">{description}</p>
+        <p className="mt-3 whitespace-pre-line text-sm leading-6 text-spa-muted">{description}</p>
         <div className="mt-6 flex justify-end gap-3">
           <button
             type="button"

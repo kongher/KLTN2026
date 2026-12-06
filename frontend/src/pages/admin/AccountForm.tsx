@@ -13,7 +13,6 @@ export default function AccountForm() {
   const { user } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [originalEmail, setOriginalEmail] = useState("");
   const [originalRole, setOriginalRole] = useState<StaffAccountRole>("STAFF");
   const [role, setRole] = useState<StaffAccountRole>("STAFF");
   const [password, setPassword] = useState("");
@@ -29,7 +28,6 @@ export default function AccountForm() {
       .then((staff) => {
         setName(staff.name);
         setEmail(staff.email);
-        setOriginalEmail(staff.email);
         setRole(staff.role);
         setOriginalRole(staff.role);
         setIsSelf(user?.id === staff.userId);
@@ -67,7 +65,6 @@ export default function AccountForm() {
 
     try {
       await updateStaff(id, {
-        email,
         role,
         ...(password ? { password } : {}),
       });
@@ -81,14 +78,13 @@ export default function AccountForm() {
   }
 
   const roleChanged = role !== originalRole;
-  const emailChanged = email.trim().toLowerCase() !== originalEmail.trim().toLowerCase();
 
   return (
     <section className="mx-auto max-w-2xl rounded-2xl bg-spa-white p-6 shadow-sm">
       <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Tài khoản & Bảo mật</p>
       <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Sửa tài khoản {name || ""}</h2>
       <p className="mt-2 text-sm text-spa-muted">
-        Chỉ thay đổi email, mật khẩu và quyền đăng nhập. Thông tin chuyên môn được sửa ở mục Nhân viên.
+        Đổi mật khẩu và quyền đăng nhập. Email chỉ đổi sau khi nhân viên xác minh mã OTP ở trang sửa nhân viên.
       </p>
 
       <form onSubmit={validateAndAskConfirm} className="mt-6 space-y-4">
@@ -96,20 +92,25 @@ export default function AccountForm() {
 
         {isSelf ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            Đây là tài khoản bạn đang đăng nhập. Có thể đổi email/mật khẩu, nhưng không thể đổi quyền.
+            Đây là tài khoản bạn đang đăng nhập. Có thể đổi mật khẩu, nhưng không thể đổi quyền.
           </div>
         ) : null}
 
-        <label className="block text-sm">
-          Email đăng nhập
+        <div className="text-sm">
+          <span>Email đăng nhập</span>
           <input
-            type="email"
-            className="mt-1 w-full rounded-xl border px-3 py-2"
+            readOnly
+            className="mt-1 w-full rounded-xl border bg-spa-bg px-3 py-2"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
           />
-        </label>
+          <p className="mt-1 text-xs text-spa-muted">
+            Để đổi email, mở{" "}
+            <Link to={`/admin/staff/${id}/edit`} className="text-spa-primary">
+              sửa thông tin nhân viên
+            </Link>{" "}
+            và gửi mã OTP. Email cũ được giữ đến khi nhân viên xác minh.
+          </p>
+        </div>
         <label className="block text-sm">
           Mật khẩu mới (để trống nếu không đổi)
           <input
@@ -166,7 +167,6 @@ export default function AccountForm() {
         open={confirmOpen}
         title="Xác nhận thay đổi tài khoản?"
         description={[
-          emailChanged ? `Email mới: ${email}.` : null,
           password ? "Mật khẩu sẽ được thay thế ngay lập tức." : null,
           roleChanged
             ? `Quyền sẽ đổi từ ${ROLE_LABEL[originalRole]} sang ${ROLE_LABEL[role]}.`

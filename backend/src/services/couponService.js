@@ -8,6 +8,7 @@ const {
 } = require("../utils/couponDiscount");
 const { sendCouponAssignedEmail } = require("./mailService");
 const { createInboxNotificationsForUsers } = require("./inboxNotificationService");
+const activityLog = require("./activityLogService");
 
 function parseDateOnly(value) {
   const date = new Date(`${String(value).trim()}T00:00:00.000Z`);
@@ -199,7 +200,7 @@ function validateVoucherPayload(body, { isUpdate = false } = {}) {
   if (end < start) throw new AppError("End date must be on or after start date", 400);
 }
 
-async function createCouponAndAssign(body) {
+async function createCouponAndAssign(body, actor) {
   validateVoucherPayload(body);
   const userIds = await resolveCustomerUserIds(body);
   const customers = await mapUserIdsToCustomerIds(userIds);
@@ -270,7 +271,18 @@ async function createCouponAndAssign(body) {
     throw new AppError("Coupon was created but could not be loaded", 500);
   }
 
-  return serializeVoucher(created);
+  const saved = serializeVoucher(created);
+  await activityLog.record({
+    actorUserId: actor?.userId,
+    action: "COUPON_CREATE",
+    category: "COUPON",
+    targetType: "COUPON",
+    targetId: saved.id,
+    targetLabel: saved.code,
+    summary: `Tạo khuyến mãi ${saved.code} cho ${created._count?.customerCoupons || 0} khách`,
+    afterData: { code: saved.code, name: saved.name, value: Number(saved.value), status: saved.status },
+  });
+  return saved;
 }
 
 async function listCoupons(query) {
@@ -335,7 +347,7 @@ async function getCouponById(id) {
   });
 }
 
-async function updateCoupon(id, body) {
+async function updateCoupon(id, body, actor) {
   const existing = await prisma.voucher.findUnique({ where: { id } });
   if (!existing || !existing.isPersonalized) throw new AppError("Coupon not found", 404);
 
@@ -363,10 +375,22 @@ async function updateCoupon(id, body) {
   if (body.usagePerCustomer !== undefined) data.usagePerCustomer = Number(body.usagePerCustomer);
 
   await prisma.voucher.update({ where: { id }, data });
-  return getCouponById(id);
+  const saved = await getCouponById(id);
+  await activityLog.record({
+    actorUserId: actor?.userId,
+    action: "COUPON_UPDATE",
+    category: "COUPON",
+    targetType: "COUPON",
+    targetId: id,
+    targetLabel: saved.code,
+    summary: `Chỉnh sửa khuyến mãi ${saved.code}`,
+    beforeData: { name: existing.name, value: Number(existing.value), status: existing.status },
+    afterData: { name: saved.name, value: Number(saved.value), status: saved.status },
+  });
+  return saved;
 }
 
-async function patchCouponStatus(id, status) {
+async function patchCouponStatus(id, status, actor) {
   if (!["ACTIVE", "INACTIVE"].includes(status)) {
     throw new AppError("Invalid status", 400);
   }
@@ -374,7 +398,19 @@ async function patchCouponStatus(id, status) {
   if (!existing || !existing.isPersonalized) throw new AppError("Coupon not found", 404);
 
   await prisma.voucher.update({ where: { id }, data: { status } });
-  return getCouponById(id);
+  const saved = await getCouponById(id);
+  await activityLog.record({
+    actorUserId: actor?.userId,
+    action: status === "INACTIVE" ? "COUPON_REVOKE" : "COUPON_UPDATE",
+    category: "COUPON",
+    targetType: "COUPON",
+    targetId: id,
+    targetLabel: saved.code,
+    summary: status === "INACTIVE" ? `Thu hồi khuyến mãi ${saved.code}` : `Mở lại khuyến mãi ${saved.code}`,
+    beforeData: { status: existing.status },
+    afterData: { status },
+  });
+  return saved;
 }
 
 async function listCouponCustomers(id, query) {
@@ -648,6 +684,27 @@ async function reserveCouponForBooking(tx, customerId, customerCouponId, service
   };
 }
 
+async function listPublicPromotions() {
+  const rows = await prisma.voucher.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: [{ endDate: "asc" }, { createdAt: "desc" }],
+    take: 30,
+  });
+
+  return rows
+    .filter((voucher) => isVoucherInDateRange(voucher))
+    .slice(0, 12)
+    .map((voucher) => ({
+      id: voucher.id,
+      name: voucher.name,
+      description: voucher.description,
+      discountLabel: formatDiscountLabel(voucher),
+      startDate: voucher.startDate,
+      endDate: voucher.endDate,
+      minOrderAmount: voucher.minOrderAmount != null ? Number(voucher.minOrderAmount) : null,
+    }));
+}
+
 module.exports = {
   createCouponAndAssign,
   listCoupons,
@@ -662,4 +719,5 @@ module.exports = {
   applyCoupon,
   reserveCouponForBooking,
   findCustomerByUserId,
+  listPublicPromotions,
 };

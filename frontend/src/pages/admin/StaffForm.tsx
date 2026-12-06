@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import ChangeEmailDialog from "../../components/ChangeEmailDialog";
 import ImageUpload from "../../components/ImageUpload";
-import { createStaff, fetchStaff, updateStaff } from "../../services/staffService";
+import { createStaff, fetchStaff, requestStaffEmailChange, updateStaff } from "../../services/staffService";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { generateTempPassword } from "../../utils/generateTempPassword";
 
 export default function StaffForm() {
   const { id } = useParams();
@@ -13,9 +15,12 @@ export default function StaffForm() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [specialization, setSpecialization] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [gender, setGender] = useState<"" | "MALE" | "FEMALE" | "OTHER">("");
   const [avatar, setAvatar] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -25,6 +30,8 @@ export default function StaffForm() {
         setEmail(staff.email);
         setPhone(staff.phone);
         setSpecialization(staff.specialization || "");
+        setDateOfBirth(staff.dateOfBirth || "");
+        setGender(staff.gender || "");
         setAvatar(staff.avatar || "");
       })
       .catch((err) => setError(getErrorMessage(err, "Không tải được nhân viên")));
@@ -41,6 +48,8 @@ export default function StaffForm() {
           name,
           phone,
           specialization,
+          dateOfBirth,
+          gender,
           avatar,
         });
         navigate(`/admin/staff/${id}`);
@@ -51,6 +60,8 @@ export default function StaffForm() {
           phone,
           password,
           specialization,
+          dateOfBirth,
+          gender,
           avatar,
         });
         navigate("/admin/staff");
@@ -68,11 +79,10 @@ export default function StaffForm() {
       <h2 className="mt-1 text-2xl font-semibold text-spa-dark">
         {isEdit ? "Sửa thông tin nhân viên" : "Thêm nhân viên mới"}
       </h2>
-      <p className="mt-2 text-sm text-spa-muted">
-        {isEdit
-          ? "Cập nhật thông tin cá nhân và chuyên môn. Email, mật khẩu và quyền truy cập được quản lý tại Tài khoản & Bảo mật."
-          : "Tạo hồ sơ nhân viên kèm tài khoản đăng nhập. Sau này khóa, xóa hoặc đổi mật khẩu tại mục Tài khoản & Bảo mật."}
-      </p>
+      {isEdit ? (
+        <p className="mt-2 text-sm text-spa-muted">
+        </p>
+      ) : null}
       <form onSubmit={(event) => void handleSubmit(event)} className="mt-6 space-y-4">
         {error ? <p className="text-sm text-rose-700">{error}</p> : null}
         <label className="block text-sm">
@@ -85,12 +95,28 @@ export default function StaffForm() {
           />
         </label>
         {isEdit ? (
-          <div className="rounded-xl bg-spa-bg px-4 py-3 text-sm text-spa-muted">
-            Email hiện tại: <span className="font-medium text-spa-dark">{email}</span>
-            {" · "}
-            <Link to={`/admin/accounts/${id}/edit`} className="text-spa-primary">
-              Sửa tài khoản
-            </Link>
+          <div className="text-sm">
+            <span>Email</span>
+            <div className="mt-1 flex gap-2">
+              <input
+                readOnly
+                className="min-w-0 flex-1 rounded-xl border bg-spa-bg px-3 py-2"
+                value={email}
+              />
+              <button
+                type="button"
+                onClick={() => setEmailDialogOpen(true)}
+                className="shrink-0 rounded-xl border px-4 py-2 font-medium text-spa-primary"
+              >
+                Thay đổi
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-spa-muted">
+              Email mới chỉ có hiệu lực sau khi nhân viên xác minh mã OTP.{" "}
+              <Link to={`/admin/accounts/${id}/edit`} className="text-spa-primary">
+                Sửa tài khoản
+              </Link>
+            </p>
           </div>
         ) : (
           <>
@@ -104,17 +130,33 @@ export default function StaffForm() {
                 required
               />
             </label>
-            <label className="block text-sm">
-              Mật khẩu ban đầu
+            <div className="block text-sm">
+              <span className="flex flex-wrap items-center justify-between gap-2">
+                Mật khẩu tạm
+                <button
+                  type="button"
+                  onClick={() => setPassword(generateTempPassword())}
+                  className="text-xs font-medium text-spa-primary hover:underline"
+                >
+                  Tạo mật khẩu tạm
+                </button>
+              </span>
               <input
-                type="password"
-                className="mt-1 w-full rounded-xl border px-3 py-2"
+                type="text"
+                className="mt-1 w-full rounded-xl border px-3 py-2 font-mono"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
+                minLength={4}
+                maxLength={72}
                 autoComplete="new-password"
+                placeholder="4–72 ký tự — nhân viên đổi ở lần đăng nhập đầu"
               />
-            </label>
+              <p className="mt-1 text-xs text-spa-muted">
+                Gửi mật khẩu tạm cho nhân viên. Lần đăng nhập đầu họ phải đặt mật khẩu mới (tối thiểu
+                8 ký tự, có chữ và số).
+              </p>
+            </div>
           </>
         )}
         <label className="block text-sm">
@@ -125,6 +167,30 @@ export default function StaffForm() {
             onChange={(event) => setPhone(event.target.value)}
             required
           />
+        </label>
+        <label className="block text-sm">
+          Ngày sinh
+          <input
+            type="date"
+            className="mt-1 w-full rounded-xl border px-3 py-2"
+            value={dateOfBirth}
+            onChange={(event) => setDateOfBirth(event.target.value)}
+            required={!isEdit}
+          />
+        </label>
+        <label className="block text-sm">
+          Giới tính
+          <select
+            className="mt-1 w-full rounded-xl border bg-spa-white px-3 py-2"
+            value={gender}
+            onChange={(event) => setGender(event.target.value as "" | "MALE" | "FEMALE" | "OTHER")}
+            required={!isEdit}
+          >
+            <option value="">Chọn giới tính</option>
+            <option value="MALE">Nam</option>
+            <option value="FEMALE">Nữ</option>
+            <option value="OTHER">Khác</option>
+          </select>
         </label>
         <label className="block text-sm">
           Chuyên môn
@@ -154,6 +220,17 @@ export default function StaffForm() {
           </Link>
         </div>
       </form>
+      {isEdit ? (
+        <ChangeEmailDialog
+          open={emailDialogOpen}
+          currentEmail={email}
+          mode="admin"
+          onClose={() => setEmailDialogOpen(false)}
+          onRequest={async (nextEmail) => {
+            await requestStaffEmailChange(id!, nextEmail);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

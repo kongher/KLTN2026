@@ -31,19 +31,17 @@ export default function AdminDashboard() {
   return (
     <section className="space-y-6">
       <div className="rounded-2xl bg-spa-white p-6 shadow-sm">
-        <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Quản trị</p>
         <h2 className="mt-2 text-2xl font-semibold text-spa-dark">Quản trị spa</h2>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Link
-          to="/admin/settings"
+          to="/admin/settings/contact"
           className="rounded-2xl bg-spa-white p-5 shadow-sm hover:bg-spa-primary/5"
         >
-          <p className="text-xs uppercase tracking-[0.2em] text-spa-accent">Cài đặt</p>
           <h3 className="mt-2 text-lg font-semibold text-spa-dark">Cài đặt trang chủ</h3>
           <p className="mt-2 text-sm text-spa-muted">
-            Sửa slogan, địa chỉ, đăng ảnh hero/gallery và cập nhật đánh giá, ưu đãi.
+           Chỉnh sửa thông tin, hình ảnh và ưu đãi.
           </p>
         </Link>
         <Link
@@ -56,14 +54,14 @@ export default function AdminDashboard() {
             <CountBadge count={pendingCount} />
           </h3>
           <p className="mt-2 text-sm text-spa-muted">
-            Theo dõi lịch chờ nhân viên xác nhận và lịch đã xác nhận — chỉ xem, không duyệt thay nhân viên.
+            Theo dõi danh sách và trạng thái đặt lịch.
           </p>
         </Link>
         <Link to="/admin/staff" className="rounded-2xl bg-spa-white p-5 shadow-sm hover:bg-spa-primary/5">
    
           <h3 className="mt-2 text-lg font-semibold text-spa-dark">Quản lý nhân viên</h3>
           <p className="mt-2 text-sm text-spa-muted">
-            Danh sách, thêm mới, xem chi tiết và sửa thông tin cá nhân/chuyên môn.
+            Xem danh sách và cập nhật hồ sơ nhân sự.
           </p>
         </Link>
         <Link
@@ -73,7 +71,7 @@ export default function AdminDashboard() {
   
           <h3 className="mt-2 text-lg font-semibold text-spa-dark">Lịch làm việc</h3>
           <p className="mt-2 text-sm text-spa-muted">
-            Xem lịch từng nhân viên, xếp lịch mới, sửa hoặc xóa ca làm việc.
+            Xem và sắp xếp ca làm việc cho nhân viên.
           </p>
         </Link>
         <Link
@@ -83,7 +81,7 @@ export default function AdminDashboard() {
     
           <h3 className="mt-2 text-lg font-semibold text-spa-dark">Tài khoản & Bảo mật</h3>
           <p className="mt-2 text-sm text-spa-muted">
-            Khóa/mở khóa, xóa tài khoản và đổi email, mật khẩu, quyền.
+            Quản lý quyền truy cập, mật khẩu và trạng thái.
           </p>
         </Link>
       </div>
@@ -91,9 +89,6 @@ export default function AdminDashboard() {
       <div className="flex flex-wrap gap-3">
         <Link to="/admin/services" className="rounded-full border px-5 py-2.5">
           Dịch vụ
-        </Link>
-        <Link to="/admin/treatments" className="rounded-full border px-5 py-2.5">
-          Điều trị
         </Link>
         <Link to="/admin/categories" className="rounded-full border px-5 py-2.5">
           Danh mục

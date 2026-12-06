@@ -17,6 +17,15 @@ export type CustomerProfile = {
   updatedAt: string;
 };
 
+export type CustomerPayload = {
+  name: string;
+  phone: string;
+  avatar?: string;
+  dateOfBirth?: string;
+  gender?: "MALE" | "FEMALE" | "OTHER" | "";
+  address?: string;
+};
+
 export type CustomerQuery = {
   search?: string;
   accountStatus?: AccountStatus | "ALL";

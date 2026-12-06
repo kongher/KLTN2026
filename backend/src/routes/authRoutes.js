@@ -23,9 +23,25 @@ router.post(
   authController.forgotPassword
 );
 router.post(
+  "/verify-reset-otp",
+  authValidator.verifyPasswordResetOtp,
+  authController.verifyPasswordResetOtp
+);
+router.post(
+  "/resend-reset-otp",
+  authValidator.resendPasswordResetOtp,
+  authController.resendPasswordResetOtp
+);
+router.post(
   "/reset-password",
   authValidator.resetPassword,
   authController.resetPassword
+);
+router.post(
+  "/set-initial-password",
+  authenticate,
+  authValidator.setInitialPassword,
+  authController.setInitialPassword
 );
 router.post(
   "/change-password",

@@ -207,8 +207,8 @@ export default function Categories() {
                   setForm({ ...form, status: event.target.value as CatalogStatus })
                 }
               >
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="INACTIVE">INACTIVE</option>
+                <option value="ACTIVE">Đăng hoạt động</option>
+                <option value="INACTIVE">Không hoạt động</option>
               </select>
             </label>
             <div className="mt-6 flex gap-3">

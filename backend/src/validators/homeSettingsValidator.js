@@ -36,6 +36,9 @@ function validateSettings(req) {
   if (body.aboutStats !== undefined && !arrayOfObjects(body.aboutStats, 0, 8)) {
     errors.push("Tối đa 8 chỉ số uy tín");
   }
+  if (body.aboutGallery !== undefined && !arrayOfObjects(body.aboutGallery, 0, 6)) {
+    errors.push("Tối đa 6 ảnh phần Về chúng tôi");
+  }
   if (body.gallery !== undefined && !arrayOfObjects(body.gallery, 0, 8)) {
     errors.push("Tối đa 8 ảnh không gian");
   }

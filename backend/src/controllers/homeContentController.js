@@ -8,7 +8,7 @@ const getHomeContent = asyncHandler(async (_req, res) => {
 });
 
 const updateSettings = asyncHandler(async (req, res) => {
-  const data = await homeContentService.updateHomeSettings(req.body);
+  const data = await homeContentService.updateHomeSettings(req.body, req.user);
   return success(res, "Home settings updated", data);
 });
 

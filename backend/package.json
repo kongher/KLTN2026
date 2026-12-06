@@ -16,8 +16,7 @@
     "test:staff": "node scripts/test-staff.js",
     "test:schedules": "node scripts/test-schedules.js",
     "test:bookings": "node scripts/test-bookings.js",
-    "test:staff-bookings": "node scripts/test-staff-bookings.js",
-    "test:treatments": "node scripts/test-treatments.js"
+    "test:staff-bookings": "node scripts/test-staff-bookings.js"
   },
   "keywords": [],
   "author": "",

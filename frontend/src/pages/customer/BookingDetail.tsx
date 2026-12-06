@@ -1,20 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Avatar from "../../components/Avatar";
-import ConfirmDialog from "../../components/ConfirmDialog";
+import CancelBookingDialog from "../../components/CancelBookingDialog";
+import CancelReasonNote from "../../components/CancelReasonNote";
 import { cancelBooking, fetchBooking } from "../../services/bookingService";
 import type { Booking, BookingStatus } from "../../types/booking";
 import { formatDuration, formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
-import { BOOKING_STATUS_LABEL } from "../../utils/statusLabels";
+import { BOOKING_PAYMENT_STATUS_LABEL, BOOKING_STATUS_LABEL } from "../../utils/statusLabels";
 
 function formatTime(value: string) {
   return value.slice(0, 5);
 }
 
 function statusClass(status: BookingStatus) {
+  if (status === "PENDING_PAYMENT") return "bg-orange-50 text-orange-900";
   if (status === "PENDING") return "bg-amber-50 text-amber-800";
   if (status === "CONFIRMED") return "bg-spa-primary/10 text-spa-primary";
+  if (status === "IN_PROGRESS") return "bg-sky-100 text-sky-800";
+  if (status === "NO_SHOW") return "bg-rose-50 text-rose-700";
   if (status === "COMPLETED") return "bg-spa-dark/10 text-spa-dark";
   if (status === "CANCELLED") return "bg-black/5 text-spa-muted";
   return "bg-rose-50 text-rose-700";
@@ -39,11 +43,11 @@ export default function BookingDetail() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  async function handleCancel() {
+  async function handleCancel(cancelReason: string) {
     if (!booking) return;
     setCancelling(true);
     try {
-      const updated = await cancelBooking(booking.id);
+      const updated = await cancelBooking(booking.id, cancelReason);
       setBooking(updated);
       setMessage("Đã hủy lịch hẹn");
       setConfirmCancel(false);
@@ -100,9 +104,25 @@ export default function BookingDetail() {
           </p>
         </div>
 
+        {booking.status === "PENDING_PAYMENT" ? (
+          <p className="mt-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
+            Vui lòng thanh toán để hoàn tất đặt lịch. Lịch chỉ được xử lý sau khi thanh toán thành
+            công.
+          </p>
+        ) : null}
         {booking.status === "PENDING" ? (
           <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            Lịch hẹn đang chờ Admin duyệt. Bạn có thể hủy trước khi được xác nhận.
+            Lịch hẹn đang chờ nhân viên xác nhận. Bạn có thể hủy trước khi được xác nhận.
+          </p>
+        ) : null}
+        {booking.status === "IN_PROGRESS" ? (
+          <p className="mt-4 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-800">
+            Dịch vụ đang được thực hiện.
+          </p>
+        ) : null}
+        {booking.status === "NO_SHOW" ? (
+          <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            Lịch được ghi nhận là khách không đến.
           </p>
         ) : null}
 
@@ -119,8 +139,24 @@ export default function BookingDetail() {
             </dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wide text-spa-muted">Giá</dt>
+            <dt className="text-xs uppercase tracking-wide text-spa-muted">Tổng tiền</dt>
             <dd className="mt-1 text-lg text-spa-primary">{formatPrice(booking.totalPrice)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-spa-muted">Đã thanh toán</dt>
+            <dd className="mt-1 font-medium">{formatPrice(booking.paidAmount ?? 0)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-spa-muted">Còn lại</dt>
+            <dd className="mt-1 font-medium">{formatPrice(booking.remainingAmount ?? booking.totalPrice)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-spa-muted">Thanh toán</dt>
+            <dd className="mt-1">
+              {booking.paymentStatus
+                ? BOOKING_PAYMENT_STATUS_LABEL[booking.paymentStatus]
+                : "—"}
+            </dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-spa-muted">Ngày</dt>
@@ -155,8 +191,24 @@ export default function BookingDetail() {
           </div>
         ) : null}
 
+        {(booking.status === "CANCELLED" && booking.cancelReason) ||
+        (booking.status === "REJECTED" && booking.rejectReason) ? (
+          <div className="mt-6">
+            <CancelReasonNote booking={booking} />
+          </div>
+        ) : null}
+
         <div className="mt-8 flex flex-wrap gap-3">
-          {booking.status === "PENDING" ? (
+          {booking.status === "PENDING_PAYMENT" ? (
+            <button
+              type="button"
+              onClick={() => navigate(`/customer/bookings/${booking.id}/pay`)}
+              className="rounded-full bg-spa-primary px-5 py-2.5 text-white"
+            >
+              Thanh toán ngay
+            </button>
+          ) : null}
+          {booking.status === "PENDING" || booking.status === "PENDING_PAYMENT" ? (
             <button
               type="button"
               onClick={() => setConfirmCancel(true)}
@@ -175,19 +227,16 @@ export default function BookingDetail() {
         </div>
       </div>
 
-      <ConfirmDialog
+      <CancelBookingDialog
         open={confirmCancel}
-        title="Hủy lịch hẹn?"
         description={
           booking.service?.name
             ? `Bạn chắc chắn muốn hủy lịch "${booking.service.name}" ngày ${booking.bookingDate}?`
             : "Bạn chắc chắn muốn hủy lịch hẹn này?"
         }
-        confirmLabel="Xác nhận hủy"
-        cancelLabel="Hủy"
-        tone="danger"
+        role="CUSTOMER"
         loading={cancelling}
-        onConfirm={() => void handleCancel()}
+        onConfirm={(cancelReason) => void handleCancel(cancelReason)}
         onCancel={() => setConfirmCancel(false)}
       />
     </section>

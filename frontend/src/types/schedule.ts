@@ -7,6 +7,8 @@ export type StaffSchedule = {
   startTime: string;
   endTime: string;
   status: ScheduleStatus;
+  bookingCount?: number;
+  capacity?: number;
   createdAt: string;
   updatedAt: string;
   staff?: {
@@ -36,4 +38,19 @@ export type SchedulePayload = {
   startTime: string;
   endTime: string;
   status?: ScheduleStatus;
+};
+
+export type RepeatingSchedulePayload = {
+  staffId: string;
+  startTime: string;
+  endTime: string;
+  status?: ScheduleStatus;
+  from: string;
+  to: string;
+  weekdays: number[];
+};
+
+export type RepeatingScheduleResult = {
+  createdCount: number;
+  skipped: { date: string; reason: string }[];
 };

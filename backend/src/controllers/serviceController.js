@@ -16,22 +16,22 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const data = await serviceService.createService(req.body);
+  const data = await serviceService.createService(req.body, req.user);
   return success(res, "Service created", data, 201);
 });
 
 const update = asyncHandler(async (req, res) => {
-  const data = await serviceService.updateService(req.params.id, req.body);
+  const data = await serviceService.updateService(req.params.id, req.body, req.user);
   return success(res, "Service updated", data);
 });
 
 const changeStatus = asyncHandler(async (req, res) => {
-  const data = await serviceService.changeServiceStatus(req.params.id, req.body.status);
+  const data = await serviceService.changeServiceStatus(req.params.id, req.body.status, req.user);
   return success(res, "Service status updated", data);
 });
 
 const remove = asyncHandler(async (req, res) => {
-  await serviceService.deleteService(req.params.id);
+  await serviceService.deleteService(req.params.id, req.user);
   return success(res, "Service deleted");
 });
 

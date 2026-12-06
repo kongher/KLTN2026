@@ -13,9 +13,10 @@ import CustomerDashboard from "../pages/customer/CustomerDashboard";
 import CustomerInfoPage from "../pages/customer/CustomerInfoPage";
 import CustomerServices from "../pages/customer/Services";
 import HomePage from "../pages/home/HomePage";
+import PromotionsPage from "../pages/promotions/PromotionsPage";
 import PublicHomeLayout from "../layouts/PublicHomeLayout";
-import AdminHomeSettings from "../pages/admin/AdminHomeSettings";
-import AdminHomeSettingsHub from "../pages/admin/AdminHomeSettingsHub";
+import AdminHomeContactSettings from "../pages/admin/AdminHomeContactSettings";
+import AdminHomeAboutSettings from "../pages/admin/AdminHomeAboutSettings";
 import AdminBannerSettings from "../pages/admin/AdminBannerSettings";
 import AdminReviews from "../pages/admin/AdminReviews";
 import AdminReviewDetail from "../pages/admin/AdminReviewDetail";
@@ -32,13 +33,16 @@ import ServiceDetail from "../pages/customer/ServiceDetail";
 import BookingWizard from "../pages/customer/BookingWizard";
 import MyBookings from "../pages/customer/MyBookings";
 import BookingDetail from "../pages/customer/BookingDetail";
+import BookingPayment from "../pages/customer/BookingPayment";
+import VnpayReturn from "../pages/payment/VnpayReturn";
+import AdminPayments from "../pages/admin/AdminPayments";
+import AdminActivity from "../pages/admin/AdminActivity";
 import StaffDashboard from "../pages/staff/StaffDashboard";
+import StaffFirstPasswordChange from "../pages/staff/StaffFirstPasswordChange";
 import StaffProfile from "../pages/staff/StaffProfile";
 import StaffBookings from "../pages/staff/StaffBookings";
 import StaffReviews from "../pages/staff/StaffReviews";
 import StaffBookingDetail from "../pages/staff/StaffBookingDetail";
-import StaffTreatments from "../pages/staff/StaffTreatments";
-import CustomerTreatments from "../pages/customer/CustomerTreatments";
 import AdminDashboard from "../pages/admin/AdminDashboard";
 import AdminServices from "../pages/admin/Services";
 import ServiceForm from "../pages/admin/ServiceForm";
@@ -46,6 +50,7 @@ import Categories from "../pages/admin/Categories";
 import StaffList from "../pages/admin/StaffList";
 import CustomerList from "../pages/admin/CustomerList";
 import CustomerDetail from "../pages/admin/CustomerDetail";
+import CustomerForm from "../pages/admin/CustomerForm";
 import StaffDetail from "../pages/admin/StaffDetail";
 import StaffForm from "../pages/admin/StaffForm";
 import StaffServiceAssignment from "../pages/admin/StaffServiceAssignment";
@@ -53,17 +58,30 @@ import StaffSchedulePage from "../pages/admin/StaffSchedulePage";
 import ScheduleList from "../pages/admin/ScheduleList";
 import AccountList from "../pages/admin/AccountList";
 import AccountForm from "../pages/admin/AccountForm";
-import AdminTreatments from "../pages/admin/AdminTreatments";
 import AdminBookingList from "../pages/admin/AdminBookingList";
 import AdminBookingDetail from "../pages/admin/AdminBookingDetail";
 import Profile from "../pages/profile/Profile";
 import Unauthorized from "../pages/Unauthorized";
 import MySchedule from "../pages/staff/MySchedule";
-import { getDashboardPath, useAuth } from "../contexts/AuthContext";
+import { getPostLoginPath, useAuth } from "../contexts/AuthContext";
 
 function LegacyStaffScheduleRedirect() {
   const { id } = useParams();
   return <Navigate to={`/admin/schedules/${id || ""}`} replace />;
+}
+
+function StaffFirstPasswordGate() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <div className="p-8 text-center text-stone-500">Đang tải...</div>;
+  }
+
+  if (user && !user.mustChangePassword) {
+    return <Navigate to="/staff/dashboard" replace />;
+  }
+
+  return <StaffFirstPasswordChange />;
 }
 
 function HomeRedirect() {
@@ -77,7 +95,7 @@ function HomeRedirect() {
     return <Navigate to="/home" replace />;
   }
 
-  return <Navigate to={getDashboardPath(user.role)} replace />;
+  return <Navigate to={getPostLoginPath(user)} replace />;
 }
 
 export default function AppRoutes() {
@@ -86,7 +104,11 @@ export default function AppRoutes() {
       <Route path="/" element={<HomeRedirect />} />
 
       <Route element={<PublicHomeLayout />}>
-        <Route path="/home" element={<HomePage variant="public" />} />
+        <Route path="/home" element={<HomePage />} />
+        <Route path="/services" element={<CustomerServices />} />
+        <Route path="/services/:id" element={<ServiceDetail />} />
+        <Route path="/promotions" element={<PromotionsPage />} />
+        <Route path="/bookings/new" element={<BookingWizard />} />
         <Route path="/policy" element={<CustomerInfoPage />} />
         <Route path="/terms" element={<CustomerInfoPage />} />
         <Route path="/careers" element={<CustomerInfoPage />} />
@@ -100,6 +122,17 @@ export default function AppRoutes() {
           </PublicRoute>
         }
       />
+      <Route
+        path="/payment/vnpay-return"
+        element={
+          <ProtectedRoute>
+            <RoleProtectedRoute roles={["CUSTOMER"]}>
+              <VnpayReturn />
+            </RoleProtectedRoute>
+          </ProtectedRoute>
+        }
+      />
+
       <Route
         path="/register"
         element={
@@ -142,15 +175,26 @@ export default function AppRoutes() {
         <Route path="bookings" element={<MyBookings />} />
         <Route path="bookings/new" element={<BookingWizard />} />
         <Route path="bookings/:id" element={<BookingDetail />} />
+        <Route path="bookings/:id/pay" element={<BookingPayment />} />
         <Route path="coupons" element={<CustomerMyCoupons />} />
         <Route path="inbox" element={<CustomerInbox />} />
         <Route path="inbox/:id" element={<InboxDetailRoute />} />
-        <Route path="treatments" element={<CustomerTreatments />} />
         <Route path="profile" element={<Profile />} />
         <Route path="policy" element={<CustomerInfoPage />} />
         <Route path="terms" element={<CustomerInfoPage />} />
         <Route path="careers" element={<CustomerInfoPage />} />
       </Route>
+
+      <Route
+        path="/staff/first-login-password"
+        element={
+          <ProtectedRoute>
+            <RoleProtectedRoute roles={["STAFF"]}>
+              <StaffFirstPasswordGate />
+            </RoleProtectedRoute>
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         path="/staff"
@@ -166,7 +210,6 @@ export default function AppRoutes() {
         <Route path="schedule" element={<MySchedule />} />
         <Route path="bookings" element={<StaffBookings />} />
         <Route path="bookings/:id" element={<StaffBookingDetail />} />
-        <Route path="treatments" element={<StaffTreatments />} />
         <Route path="reviews" element={<StaffReviews />} />
         <Route path="profile" element={<StaffProfile />} />
         <Route path="inbox" element={<StaffInbox />} />
@@ -190,6 +233,7 @@ export default function AppRoutes() {
         <Route path="categories" element={<Categories />} />
         <Route path="staff" element={<StaffList />} />
         <Route path="customers" element={<CustomerList />} />
+        <Route path="customers/:id/edit" element={<CustomerForm />} />
         <Route path="customers/:id" element={<CustomerDetail />} />
         <Route path="staff/new" element={<StaffForm />} />
         <Route path="staff/:id" element={<StaffDetail />} />
@@ -201,8 +245,9 @@ export default function AppRoutes() {
         <Route path="accounts" element={<AccountList />} />
         <Route path="accounts/:id/edit" element={<AccountForm />} />
         <Route path="bookings" element={<AdminBookingList />} />
+        <Route path="payments" element={<AdminPayments />} />
+        <Route path="activity" element={<AdminActivity />} />
         <Route path="bookings/:id" element={<AdminBookingDetail />} />
-        <Route path="treatments" element={<AdminTreatments />} />
         <Route path="reviews" element={<AdminReviews />} />
         <Route path="reviews/:id" element={<AdminReviewDetail />} />
         <Route path="notifications" element={<AdminNotifications />} />
@@ -211,8 +256,9 @@ export default function AppRoutes() {
         <Route path="coupons/:id" element={<AdminCouponDetail />} />
         <Route path="inbox" element={<AdminInbox />} />
         <Route path="inbox/:id" element={<InboxDetailRoute />} />
-        <Route path="settings" element={<AdminHomeSettingsHub />} />
-        <Route path="settings/content" element={<AdminHomeSettings />} />
+        <Route path="settings" element={<Navigate to="contact" replace />} />
+        <Route path="settings/contact" element={<AdminHomeContactSettings />} />
+        <Route path="settings/about" element={<AdminHomeAboutSettings />} />
         <Route path="settings/banner" element={<AdminBannerSettings />} />
         <Route path="profile" element={<Profile />} />
       </Route>

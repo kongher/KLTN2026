@@ -1,6 +1,7 @@
 const asyncHandler = require("../utils/asyncHandler");
 const { success } = require("../utils/apiResponse");
 const staffService = require("../services/staffService");
+const emailChangeService = require("../services/emailChangeService");
 
 const list = asyncHandler(async (req, res) => {
   const { items, pagination } = await staffService.listStaff(req.query);
@@ -13,7 +14,7 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const data = await staffService.createStaff(req.body);
+  const data = await staffService.createStaff(req.body, req.user);
   return success(res, "Staff created", data, 201);
 });
 
@@ -42,7 +43,7 @@ const getServices = asyncHandler(async (req, res) => {
 });
 
 const assignServices = asyncHandler(async (req, res) => {
-  const data = await staffService.assignStaffServices(req.params.id, req.body.serviceIds);
+  const data = await staffService.assignStaffServices(req.params.id, req.body.serviceIds, req.user);
   return success(res, "Staff services updated", data);
 });
 
@@ -56,6 +57,44 @@ const updateProfile = asyncHandler(async (req, res) => {
   return success(res, "Staff profile updated", data);
 });
 
+const getMyEmailChange = asyncHandler(async (req, res) => {
+  const data = await emailChangeService.getPendingEmailChange(req.user.userId);
+  return success(res, "Email change status", data);
+});
+
+const requestMyEmailChange = asyncHandler(async (req, res) => {
+  const data = await emailChangeService.requestEmailChange({
+    userId: req.user.userId,
+    newEmail: req.body.newEmail,
+    requestedById: req.user.userId,
+  });
+  return success(res, "Đã gửi mã xác minh đến email mới", data);
+});
+
+const verifyMyEmailChange = asyncHandler(async (req, res) => {
+  await emailChangeService.verifyEmailChange({
+    userId: req.user.userId,
+    otp: req.body.otp,
+  });
+  const data = await staffService.getMyProfile(req.user.userId);
+  return success(res, "Đã cập nhật email", data);
+});
+
+const resendMyEmailChange = asyncHandler(async (req, res) => {
+  const data = await emailChangeService.resendEmailChange({ userId: req.user.userId });
+  return success(res, "Đã gửi lại mã xác minh", data);
+});
+
+const requestStaffEmailChange = asyncHandler(async (req, res) => {
+  const staff = await staffService.getStaffById(req.params.id);
+  const data = await emailChangeService.requestEmailChange({
+    userId: staff.userId,
+    newEmail: req.body.newEmail,
+    requestedById: req.user.userId,
+  });
+  return success(res, "Đã gửi yêu cầu đổi email", data);
+});
+
 module.exports = {
   list,
   getById,
@@ -67,4 +106,9 @@ module.exports = {
   assignServices,
   getProfile,
   updateProfile,
+  getMyEmailChange,
+  requestMyEmailChange,
+  verifyMyEmailChange,
+  resendMyEmailChange,
+  requestStaffEmailChange,
 };

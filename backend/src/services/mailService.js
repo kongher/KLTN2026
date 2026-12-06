@@ -32,6 +32,130 @@ function buildOtpEmailContent(otpCode, name) {
   return { text, html };
 }
 
+function buildPasswordResetOtpEmailContent(otpCode, name) {
+  const greeting = name ? `Xin chào ${name},` : "Xin chào,";
+  const text = [
+    greeting,
+    "",
+    "Mã OTP đặt lại mật khẩu tài khoản Lumina Spa của bạn là:",
+    "",
+    otpCode,
+    "",
+    "Mã có hiệu lực trong 5 phút và chỉ dùng một lần.",
+    "Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.",
+  ].join("\n");
+
+  const html = `
+    <h1 style="color: #3f5140; font-family: 'Segoe UI', system-ui, sans-serif;">Đặt lại mật khẩu</h1>
+    <p style="font-family: 'Segoe UI', system-ui, sans-serif; color: #263026;">${greeting}</p>
+    <p style="font-family: 'Segoe UI', system-ui, sans-serif; color: #263026;">
+      Mã OTP đặt lại mật khẩu của bạn:
+    </p>
+    <p style="font-size: 28px; letter-spacing: 0.35em; font-weight: 600; color: #c9a46c; font-family: 'Segoe UI', system-ui, sans-serif;">
+      ${otpCode}
+    </p>
+    <p style="font-family: 'Segoe UI', system-ui, sans-serif; color: #7a8178; font-size: 14px;">
+      Mã hết hạn sau 5 phút và chỉ sử dụng được một lần.
+    </p>
+  `;
+
+  return { text, html };
+}
+
+function buildEmailChangeOtpContent(otpCode, name) {
+  const greeting = name ? `Xin chào ${name},` : "Xin chào,";
+  const text = [
+    greeting,
+    "",
+    "Mã OTP xác minh email mới cho tài khoản Lumina Spa của bạn là:",
+    "",
+    otpCode,
+    "",
+    "Mã có hiệu lực trong 5 phút và chỉ dùng một lần.",
+    "Email hiện tại được giữ nguyên cho đến khi mã này được xác minh.",
+    "Nếu bạn không yêu cầu đổi email, vui lòng bỏ qua email này.",
+  ].join("\n");
+
+  const html = `
+    <h1 style="color: #3f5140; font-family: 'Segoe UI', system-ui, sans-serif;">Xác minh email mới</h1>
+    <p style="font-family: 'Segoe UI', system-ui, sans-serif; color: #263026;">${greeting}</p>
+    <p style="font-family: 'Segoe UI', system-ui, sans-serif; color: #263026;">
+      Mã OTP để xác minh địa chỉ email mới:
+    </p>
+    <p style="font-size: 28px; letter-spacing: 0.35em; font-weight: 600; color: #c9a46c; font-family: 'Segoe UI', system-ui, sans-serif;">
+      ${otpCode}
+    </p>
+    <p style="font-family: 'Segoe UI', system-ui, sans-serif; color: #7a8178; font-size: 14px;">
+      Mã hết hạn sau 5 phút và chỉ sử dụng được một lần. Email hiện tại được giữ nguyên cho đến khi xác minh thành công.
+    </p>
+  `;
+
+  return { text, html };
+}
+
+async function sendEmailChangeOtpEmail({ to, name, otpCode }) {
+  if (!isSmtpConfigured()) {
+    throw new AppError("Email service is not available. Please try again later.", 503);
+  }
+
+  const transporter = getMailTransporter();
+  const from = getMailFromAddress();
+
+  if (!transporter || !from) {
+    throw new AppError("Email service is not available. Please try again later.", 503);
+  }
+
+  const { text, html } = buildEmailChangeOtpContent(otpCode, name);
+
+  try {
+    await transporter.sendMail({
+      from,
+      to,
+      subject: "Mã OTP xác minh email mới — Lumina Spa",
+      text,
+      html,
+    });
+  } catch {
+    throw new AppError("Unable to send verification email. Please try again later.", 503);
+  }
+}
+
+async function sendPasswordResetOtpEmail({ to, name, otpCode }) {
+  if (!isSmtpConfigured()) {
+    throw new AppError(
+      "Email service is not available. Please try again later.",
+      503
+    );
+  }
+
+  const transporter = getMailTransporter();
+  const from = getMailFromAddress();
+
+  if (!transporter || !from) {
+    throw new AppError(
+      "Email service is not available. Please try again later.",
+      503
+    );
+  }
+
+  const { text, html } = buildPasswordResetOtpEmailContent(otpCode, name);
+
+  try {
+    await transporter.sendMail({
+      from,
+      to,
+      subject: "Mã OTP đặt lại mật khẩu — Lumina Spa",
+      text,
+      html,
+    });
+  } catch {
+    throw new AppError(
+      "Unable to send verification email. Please try again later.",
+      503
+    );
+  }
+}
+
 async function sendRegistrationOtpEmail({ to, name, otpCode }) {
   if (!isSmtpConfigured()) {
     throw new AppError(
@@ -213,6 +337,8 @@ async function sendCouponAssignedEmail({ to, name, voucher }) {
 
 module.exports = {
   sendRegistrationOtpEmail,
+  sendPasswordResetOtpEmail,
+  sendEmailChangeOtpEmail,
   sendBroadcastEmail,
   buildBroadcastEmailContent,
   sendCouponAssignedEmail,

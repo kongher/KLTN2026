@@ -15,12 +15,10 @@ function linksFor(role: UserRole, basePath: string) {
     items[0] = { to: `${basePath}/dashboard`, label: "Trang chủ" };
     items.push({ to: `${basePath}/services`, label: "Dịch vụ" });
     items.push({ to: `${basePath}/bookings`, label: "Lịch hẹn" });
-    items.push({ to: `${basePath}/treatments`, label: "Điều trị" });
   }
   if (role === "STAFF") {
     items.push({ to: `${basePath}/schedule`, label: "Lịch làm việc" });
     items.push({ to: `${basePath}/bookings`, label: "Lịch hẹn" });
-    items.push({ to: `${basePath}/treatments`, label: "Điều trị" });
     items.push({ to: `${basePath}/reviews`, label: "Đánh giá" });
     items.push({ to: `${basePath}/profile`, label: "Hồ sơ của tôi" });
   } else {

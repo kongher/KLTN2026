@@ -93,6 +93,14 @@ export default function CustomerDetail() {
             <dd className="mt-1">{customer.bookingCount}</dd>
           </div>
         </dl>
+        <div className="mt-8">
+          <Link
+            to={`/admin/customers/${customer.id}/edit`}
+            className="rounded-full bg-spa-primary px-5 py-2.5 text-white hover:bg-spa-dark"
+          >
+            Sửa thông tin
+          </Link>
+        </div>
       </div>
     </section>
   );

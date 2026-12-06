@@ -31,22 +31,33 @@ const listByStaff = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const data = await scheduleService.createSchedule(req.body);
+  const data = await scheduleService.createSchedule(req.body, req.user);
   return success(res, "Schedule created", data, 201);
 });
 
+const repeat = asyncHandler(async (req, res) => {
+  const data = await scheduleService.createRepeatingSchedules(req.body, req.user);
+  return success(res, "Repeating schedules created", data, 201);
+});
+
 const update = asyncHandler(async (req, res) => {
-  const data = await scheduleService.updateSchedule(req.params.id, req.body);
+  const data = await scheduleService.updateSchedule(req.params.id, req.body, req.user);
   return success(res, "Schedule updated", data);
 });
 
 const changeStatus = asyncHandler(async (req, res) => {
-  const data = await scheduleService.changeScheduleStatus(req.params.id, req.body.status);
+  const data = await scheduleService.changeScheduleStatus(req.params.id, req.body.status, {
+    acknowledgeImpact: req.body.acknowledgeImpact === true,
+    actor: req.user,
+  });
   return success(res, "Schedule status updated", data);
 });
 
 const remove = asyncHandler(async (req, res) => {
-  await scheduleService.deleteSchedule(req.params.id);
+  await scheduleService.deleteSchedule(req.params.id, {
+    acknowledgeImpact: req.query.acknowledgeImpact === "true",
+    actor: req.user,
+  });
   return success(res, "Schedule deleted");
 });
 
@@ -55,6 +66,7 @@ module.exports = {
   getById,
   listByStaff,
   create,
+  repeat,
   update,
   changeStatus,
   remove,

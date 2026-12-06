@@ -2,25 +2,26 @@ const express = require("express");
 const bookingController = require("../controllers/bookingController");
 const bookingValidator = require("../validators/bookingValidator");
 const authenticate = require("../middlewares/authenticate");
+const optionalAuthenticate = require("../middlewares/optionalAuthenticate");
 const authorizeRole = require("../middlewares/authorizeRole");
 
 const router = express.Router();
 
-router.use(authenticate);
-
 router.get(
   "/available-staff",
-  authorizeRole("CUSTOMER"),
+  optionalAuthenticate,
   bookingValidator.availableStaffQuery,
   bookingController.availableStaff
 );
 
 router.get(
   "/available-slots",
-  authorizeRole("CUSTOMER"),
+  optionalAuthenticate,
   bookingValidator.availableSlotsQuery,
   bookingController.availableSlots
 );
+
+router.use(authenticate);
 
 router.get(
   "/",
@@ -47,6 +48,7 @@ router.patch(
   "/:id/cancel",
   authorizeRole("CUSTOMER"),
   bookingValidator.idParam,
+  bookingValidator.cancelReasonOptional,
   bookingController.cancel
 );
 

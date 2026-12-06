@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Avatar from "../../components/Avatar";
+import BookingAuthModal from "../../components/BookingAuthModal";
+import { useAuth } from "../../contexts/AuthContext";
+import { useSpaPaths } from "../../hooks/useSpaPaths";
 import {
   createBooking,
   fetchAvailableSlots,
@@ -16,6 +19,12 @@ import {
 import type { ApplyCouponResult, AvailableBookingCoupon } from "../../types/coupon";
 import { formatDuration, formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import {
+  beginResumeSubmit,
+  clearPendingBooking,
+  readPendingBooking,
+  savePendingBooking,
+} from "../../utils/pendingBooking";
 
 const STEPS = ["Dịch vụ", "Nhân viên", "Ngày", "Giờ", "Xác nhận"] as const;
 
@@ -32,16 +41,30 @@ function todayLocal() {
 }
 
 export default function BookingWizard() {
+  const { user } = useAuth();
+  const paths = useSpaPaths();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const presetServiceId = params.get("serviceId") || "";
+  const presetStaffId = params.get("staffId") || "";
+  const resumeRequested = params.get("resume") === "1";
+  const appliedStaffPreset = useRef(false);
+  const submitLock = useRef(false);
+  const draftRef = useRef({
+    serviceId: "",
+    staffId: "",
+    bookingDate: "",
+    startTime: "",
+    note: "",
+    customerCouponId: undefined as string | undefined,
+  });
 
   const [step, setStep] = useState(0);
   const [services, setServices] = useState<SpaService[]>([]);
   const [serviceId, setServiceId] = useState(presetServiceId);
   const [selectedService, setSelectedService] = useState<SpaService | null>(null);
   const [staffList, setStaffList] = useState<BookingStaff[]>([]);
-  const [staffId, setStaffId] = useState("");
+  const [staffId, setStaffId] = useState(presetStaffId);
   const [bookingDate, setBookingDate] = useState(todayLocal());
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [startTime, setStartTime] = useState("");
@@ -52,6 +75,7 @@ export default function BookingWizard() {
   const [availableCoupons, setAvailableCoupons] = useState<AvailableBookingCoupon[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<ApplyCouponResult | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
 
   const selectedStaff = useMemo(
     () => staffList.find((item) => item.id === staffId) || null,
@@ -61,6 +85,15 @@ export default function BookingWizard() {
     () => slots.find((item) => item.startTime === startTime) || null,
     [slots, startTime]
   );
+
+  draftRef.current = {
+    serviceId,
+    staffId,
+    bookingDate,
+    startTime,
+    note,
+    customerCouponId: appliedCoupon?.customerCouponId,
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -87,6 +120,28 @@ export default function BookingWizard() {
     }
   }, [presetServiceId]);
 
+  useEffect(() => {
+    const pending = readPendingBooking();
+    if (!pending) return;
+    if (!resumeRequested && presetServiceId) return;
+    setServiceId(pending.serviceId);
+    setStaffId(pending.staffId);
+    setBookingDate(pending.bookingDate);
+    setStartTime(pending.startTime);
+    setNote(pending.note);
+    setStep(4);
+    // Draft is applied once when the wizard opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (appliedStaffPreset.current || !presetStaffId || staffList.length === 0) return;
+    if (staffList.some((item) => item.id === presetStaffId)) {
+      setStaffId(presetStaffId);
+    }
+    appliedStaffPreset.current = true;
+  }, [presetStaffId, staffList]);
+
   async function loadStaff() {
     if (!serviceId) return;
     setLoading(true);
@@ -94,7 +149,11 @@ export default function BookingWizard() {
     try {
       const data = await fetchAvailableStaff(serviceId);
       setStaffList(data);
-      if (!data.some((item) => item.id === staffId)) {
+      const preferredId =
+        presetStaffId && data.some((item) => item.id === presetStaffId) ? presetStaffId : staffId;
+      if (preferredId && data.some((item) => item.id === preferredId)) {
+        setStaffId(preferredId);
+      } else if (staffId && !data.some((item) => item.id === staffId)) {
         setStaffId("");
         setStartTime("");
         setSlots([]);
@@ -138,7 +197,7 @@ export default function BookingWizard() {
   }, [step, serviceId, staffId, bookingDate]);
 
   useEffect(() => {
-    if (step !== 4 || !serviceId) {
+    if (step !== 4 || !serviceId || user?.role !== "CUSTOMER") {
       setAvailableCoupons([]);
       return;
     }
@@ -148,35 +207,69 @@ export default function BookingWizard() {
       .catch(() => setAvailableCoupons([]))
       .finally(() => setCouponLoading(false));
     setAppliedCoupon(null);
-  }, [step, serviceId]);
+  }, [step, serviceId, user?.role]);
 
   function canGoNext() {
     if (step === 0) return Boolean(serviceId);
-    if (step === 1) return Boolean(staffId);
+    if (step === 1) {
+      if (!staffId) return false;
+      if (loading && presetStaffId && staffId === presetStaffId) return true;
+      return staffList.some((item) => item.id === staffId);
+    }
     if (step === 2) return Boolean(bookingDate);
     if (step === 3) return Boolean(startTime);
     return true;
   }
 
-  async function handleConfirm() {
-    if (!serviceId || !staffId || !bookingDate || !startTime) return;
+  async function submitBooking() {
+    const draft = draftRef.current;
+    if (!draft.serviceId || !draft.staffId || !draft.bookingDate || !draft.startTime) return;
+    if (submitLock.current) return;
+    submitLock.current = true;
     setSubmitting(true);
     setError("");
     try {
       const booking = await createBooking({
-        serviceId,
-        staffId,
-        bookingDate,
-        startTime,
-        note,
-        customerCouponId: appliedCoupon?.customerCouponId,
+        serviceId: draft.serviceId,
+        staffId: draft.staffId,
+        bookingDate: draft.bookingDate,
+        startTime: draft.startTime,
+        note: draft.note,
+        customerCouponId: draft.customerCouponId,
       });
-      navigate(`/customer/bookings/${booking.id}`, { replace: true });
+      clearPendingBooking();
+      navigate(`/customer/bookings/${booking.id}/pay`, { replace: true });
     } catch (err) {
+      submitLock.current = false;
       setError(getErrorMessage(err, "Không tạo được lịch hẹn"));
     } finally {
       setSubmitting(false);
     }
+  }
+
+  useEffect(() => {
+    if (!resumeRequested || user?.role !== "CUSTOMER") return;
+    if (loading || submitting) return;
+    if (step !== 4 || !serviceId || !staffId || !bookingDate || !startTime) return;
+    if (!slots.some((item) => item.startTime === startTime)) return;
+    if (!beginResumeSubmit()) return;
+    void submitBooking();
+    // Resume runs once after login restores the saved appointment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeRequested, user?.role, loading, submitting, step, serviceId, staffId, bookingDate, startTime, slots]);
+
+  async function handleConfirm() {
+    if (!serviceId || !staffId || !bookingDate || !startTime) return;
+    if (user && user.role !== "CUSTOMER") {
+      setError("Chỉ tài khoản khách hàng mới có thể xác nhận đặt lịch.");
+      return;
+    }
+    if (!user) {
+      savePendingBooking({ serviceId, staffId, bookingDate, startTime, note });
+      setAuthOpen(true);
+      return;
+    }
+    await submitBooking();
   }
 
   return (
@@ -238,6 +331,14 @@ export default function BookingWizard() {
         {step === 1 ? (
           <div className="space-y-3">
             <h3 className="text-lg font-semibold text-spa-dark">Chọn nhân viên</h3>
+            {presetStaffId &&
+            staffId === presetStaffId &&
+            staffList.some((item) => item.id === presetStaffId) ? (
+              <p className="rounded-xl border border-spa-primary/25 bg-spa-primary/5 px-3 py-2 text-sm text-spa-dark">
+                Đã chọn sẵn nhân viên từ lịch trước. Bấm <span className="font-medium">Tiếp tục</span>{" "}
+                để giữ nguyên hoặc chọn nhân viên khác bên dưới.
+              </p>
+            ) : null}
             {staffList.map((member) => (
               <button
                 key={member.id}
@@ -259,9 +360,9 @@ export default function BookingWizard() {
               </button>
             ))}
             {staffList.length === 0 && !loading ? (
-              <p className="text-sm text-spa-muted">
-                Chưa có nhân viên đang hoạt động được phân công dịch vụ này. Hãy gán dịch vụ cho nhân
-                viên trong mục Quản lý nhân viên.
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                Hiện chưa có nhân viên phụ trách dịch vụ này. Vui lòng chọn dịch vụ khác hoặc liên hệ
+                spa để được hỗ trợ.
               </p>
             ) : null}
           </div>
@@ -320,9 +421,6 @@ export default function BookingWizard() {
         {step === 4 ? (
           <div className="space-y-4">
             <h3 className="text-lg font-semibold text-spa-dark">Xác nhận lịch hẹn</h3>
-            <p className="text-sm text-spa-muted">
-              Sau khi đặt, lịch sẽ chờ Admin duyệt trước khi nhân viên nhận ca.
-            </p>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-spa-muted">Dịch vụ</dt>
@@ -362,6 +460,7 @@ export default function BookingWizard() {
               </div>
             </dl>
 
+            {user?.role === "CUSTOMER" ? (
             <div className="rounded-2xl border border-spa-primary/20 bg-spa-bg/60 p-4">
               <h4 className="text-sm font-semibold text-spa-dark">Ưu đãi dành riêng cho bạn</h4>
               {couponLoading ? (
@@ -422,6 +521,11 @@ export default function BookingWizard() {
                 </div>
               ) : null}
             </div>
+            ) : (
+              <p className="rounded-2xl border border-spa-primary/15 bg-spa-bg/60 px-4 py-3 text-sm text-spa-muted">
+                Hãy đăng nhập vào hệ thống để nhận thêm nhiều ưu đãi hơn.
+              </p>
+            )}
 
             <label className="block text-sm">
               Ghi chú (tuỳ chọn)
@@ -447,7 +551,11 @@ export default function BookingWizard() {
                 Quay lại
               </button>
             ) : (
-              <Link to="/customer/services" className="rounded-full border px-5 py-2.5">
+              <Link
+                to={paths.services}
+                onClick={() => clearPendingBooking()}
+                className="rounded-full border px-5 py-2.5"
+              >
                 Hủy
               </Link>
             )}
@@ -473,6 +581,15 @@ export default function BookingWizard() {
           )}
         </div>
       </div>
+
+      <BookingAuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onSuccess={() => {
+          setAuthOpen(false);
+          void submitBooking();
+        }}
+      />
     </section>
   );
 }

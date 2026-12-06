@@ -12,6 +12,9 @@ type ImageUploadProps = {
   previewHeightClass?: string;
   /** cover = lấp đầy khung; contain = hiện trọn ảnh */
   previewFit?: "cover" | "contain";
+  /** profile = avatar tròn 96px, nút gọn (dùng ở hồ sơ) */
+  variant?: "default" | "profile";
+  hideLabel?: boolean;
 };
 
 export default function ImageUpload({
@@ -22,6 +25,8 @@ export default function ImageUpload({
   helperText = "JPG, PNG, WEBP · tối đa 5MB",
   previewHeightClass = "h-40",
   previewFit = "cover",
+  variant = "default",
+  hideLabel = false,
 }: ImageUploadProps) {
   const fitClass = previewFit === "contain" ? "object-contain" : "object-cover";
   const inputRef = useRef<HTMLInputElement>(null);
@@ -55,18 +60,65 @@ export default function ImageUpload({
     }
   }
 
+  const isProfile = variant === "profile";
+  const previewFrameClass = isProfile
+    ? "size-24 shrink-0 overflow-hidden rounded-full border border-black/10 bg-spa-bg"
+    : `mt-2 flex items-center justify-center overflow-hidden rounded-xl border border-black/10 bg-spa-bg ${previewHeightClass}`;
+
+  const primaryUploadClass =
+    "rounded-full bg-spa-primary px-3 py-1 text-xs font-medium text-white hover:bg-spa-dark disabled:opacity-50";
+
+  if (isProfile) {
+    return (
+      <div className="text-sm">
+        <div className={previewFrameClass}>
+          {value ? (
+            <img src={value} alt={label} className={`size-full ${fitClass}`} />
+          ) : (
+            <span className="flex size-full items-center justify-center px-2 text-center text-xs text-spa-muted">
+              Chưa có ảnh
+            </span>
+          )}
+        </div>
+        <div className="mt-3 flex max-w-[17rem] flex-wrap items-center gap-x-2 gap-y-1.5">
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+            className={primaryUploadClass}
+          >
+            {uploading ? "Đang tải..." : value ? "Đổi ảnh" : "Upload ảnh"}
+          </button>
+          {value ? (
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => onChange("")}
+              className="rounded-full border border-black/15 px-3 py-1 text-xs font-medium disabled:opacity-50"
+            >
+              Xóa
+            </button>
+          ) : null}
+          <span className="text-xs text-spa-muted">{helperText}</span>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => void handleFileChange(event)}
+          />
+        </div>
+        {error ? <p className="mt-1 text-xs text-rose-700">{error}</p> : null}
+      </div>
+    );
+  }
+
   return (
     <div className="text-sm">
-      <p className="text-spa-muted">{label}</p>
-      <div
-        className={`mt-2 flex items-center justify-center overflow-hidden rounded-xl border border-black/10 bg-spa-bg ${previewHeightClass}`}
-      >
+      {hideLabel ? null : <p className="text-spa-muted">{label}</p>}
+      <div className={previewFrameClass}>
         {value ? (
-          <img
-            src={value}
-            alt={label}
-            className={`max-h-full w-full ${fitClass}`}
-          />
+          <img src={value} alt={label} className={`max-h-full w-full ${fitClass}`} />
         ) : (
           <span className="text-spa-muted">Chưa có ảnh</span>
         )}

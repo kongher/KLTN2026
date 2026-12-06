@@ -10,6 +10,12 @@ router.use(authenticate, authorizeRole("ADMIN"));
 
 router.get("/pending-count", adminBookingController.pendingCount);
 router.get("/", bookingValidator.listQuery, adminBookingController.list);
+router.patch(
+  "/:id/cancel",
+  bookingValidator.idParam,
+  bookingValidator.cancelReasonRequired,
+  adminBookingController.cancel
+);
 router.get("/:id", bookingValidator.idParam, adminBookingController.getById);
 
 module.exports = router;

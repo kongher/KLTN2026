@@ -3,17 +3,48 @@ const {
   isNonEmptyString,
   isEmail,
   isPhone,
-  isPassword,
+  isTemporaryPassword,
   optionalString,
   isUuid,
 } = require("./common");
 
 const STAFF_STATUSES = new Set(["ACTIVE", "INACTIVE"]);
 const ACCOUNT_ROLES = new Set(["STAFF", "ADMIN"]);
+const GENDERS = new Set(["MALE", "FEMALE", "OTHER"]);
 
-function validateStaffFields(body, { partial = false, requirePassword = false } = {}) {
+function todayString() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+function validateDateOfBirth(value, { required = false } = {}) {
+  if (value === undefined || value === null || value === "") {
+    return required ? "Ngày sinh là bắt buộc" : null;
+  }
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return "Ngày sinh không hợp lệ";
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return "Ngày sinh không hợp lệ";
+  }
+  if (year < 1900 || value > todayString()) {
+    return "Ngày sinh không hợp lệ";
+  }
+  return null;
+}
+
+function validateStaffFields(body, { partial = false, requirePassword = false, requireDemographics = false } = {}) {
   const errors = [];
-  const { name, email, phone, password, specialization, avatar, status, role } = body || {};
+  const { name, email, phone, password, specialization, avatar, status, role, dateOfBirth, gender } =
+    body || {};
 
   if (!partial || name !== undefined) {
     if (!isNonEmptyString(name) || name.trim().length < 2) {
@@ -34,10 +65,12 @@ function validateStaffFields(body, { partial = false, requirePassword = false } 
   }
 
   if (requirePassword || password !== undefined) {
-    if (!isPassword(password)) {
-      errors.push(
-        "Password must be 8-72 characters and include at least one letter and one number"
-      );
+    if (requirePassword) {
+      if (!isTemporaryPassword(password)) {
+        errors.push("Temporary password must be 4-72 characters");
+      }
+    } else if (password !== undefined && !isTemporaryPassword(password)) {
+      errors.push("Temporary password must be 4-72 characters");
     }
   }
 
@@ -57,11 +90,26 @@ function validateStaffFields(body, { partial = false, requirePassword = false } 
     errors.push("Role must be STAFF or ADMIN");
   }
 
+  if (requireDemographics || dateOfBirth !== undefined) {
+    const dateError = validateDateOfBirth(dateOfBirth, { required: requireDemographics });
+    if (dateError) errors.push(dateError);
+  }
+
+  if (requireDemographics || (gender !== undefined && gender !== "" && gender !== null)) {
+    if (!GENDERS.has(gender)) {
+      errors.push("Giới tính không hợp lệ");
+    }
+  }
+
   return errors;
 }
 
 const create = validate((req) =>
-  validateStaffFields(req.body, { partial: false, requirePassword: true })
+  validateStaffFields(req.body, {
+    partial: false,
+    requirePassword: true,
+    requireDemographics: true,
+  })
 );
 
 const update = validate((req) => {
@@ -72,16 +120,22 @@ const update = validate((req) => {
 
   errors.push(...validateStaffFields(req.body, { partial: true, requirePassword: false }));
 
-  const { name, email, phone, password, specialization, avatar, status, role } = req.body || {};
+  if (req.body?.email !== undefined) {
+    errors.push("Email chỉ được đổi sau khi xác minh OTP");
+  }
+
+  const { name, phone, password, specialization, avatar, status, role, dateOfBirth, gender } =
+    req.body || {};
   if (
     name === undefined &&
-    email === undefined &&
     phone === undefined &&
     password === undefined &&
     specialization === undefined &&
     avatar === undefined &&
     status === undefined &&
-    role === undefined
+    role === undefined &&
+    dateOfBirth === undefined &&
+    gender === undefined
   ) {
     errors.push("At least one field is required");
   }
@@ -154,10 +208,13 @@ const updateProfile = validate((req) => {
     errors.push("Staff cannot change role");
   }
 
-  const { name, email, phone, specialization, avatar } = req.body || {};
+  if (req.body?.email !== undefined) {
+    errors.push("Email chỉ được đổi sau khi xác minh OTP");
+  }
+
+  const { name, phone, specialization, avatar } = req.body || {};
   if (
     name === undefined &&
-    email === undefined &&
     phone === undefined &&
     specialization === undefined &&
     avatar === undefined
@@ -168,6 +225,25 @@ const updateProfile = validate((req) => {
   return errors;
 });
 
+const emailChange = validate((req) => {
+  const errors = [];
+  if (req.params.id !== undefined && !isUuid(req.params.id)) {
+    errors.push("Invalid staff id");
+  }
+  if (!isEmail(req.body?.newEmail)) {
+    errors.push("Email mới không hợp lệ");
+  }
+  return errors;
+});
+
+const verifyEmailChange = validate((req) => {
+  const otp = String(req.body?.otp || "").trim();
+  if (!/^\d{6}$/.test(otp)) {
+    return ["Mã OTP không đúng hoặc đã hết hạn"];
+  }
+  return [];
+});
+
 module.exports = {
   create,
   update,
@@ -175,4 +251,6 @@ module.exports = {
   status,
   assignServices,
   updateProfile,
+  emailChange,
+  verifyEmailChange,
 };

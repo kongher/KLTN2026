@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { scrollToSection } from "../../utils/scrollToSection";
 import Avatar from "../../components/Avatar";
 import HeroBannerCarousel from "../../components/HeroBannerCarousel";
 import TypewriterText from "../../components/TypewriterText";
 import ServiceImage from "../../components/ServiceImage";
 import { useAuth } from "../../contexts/AuthContext";
 import { useHomeContent } from "../../contexts/HomeContentContext";
+import { useSpaPaths } from "../../hooks/useSpaPaths";
 import { fetchServices } from "../../services/catalogService";
 import type { SpaService } from "../../types/service";
 import { formatDuration, formatPrice } from "../../utils/format";
-
-type HomePageProps = {
-  variant?: "customer" | "public";
-};
 
 function StarRating({ value }: { value: number }) {
   const stars = Math.min(5, Math.max(1, Math.round(value)));
@@ -42,12 +40,16 @@ function SectionHeading({
   );
 }
 
-export default function HomePage({ variant = "public" }: HomePageProps) {
+const DEFAULT_HERO_SUBTITLE =
+  "Đánh thức vẻ đẹp tự nhiên với công nghệ nối mi & chăm sóc da chuẩn Hàn";
+
+export default function HomePage() {
   const { user } = useAuth();
+  const location = useLocation();
+  const paths = useSpaPaths();
   const { settings, reviews: apiReviews } = useHomeContent();
   const [services, setServices] = useState<SpaService[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
-  const isCustomer = variant === "customer" || user?.role === "CUSTOMER";
 
   useEffect(() => {
     fetchServices({ status: "ACTIVE", limit: 6, sortBy: "createdAt", order: "desc" })
@@ -79,22 +81,43 @@ export default function HomePage({ variant = "public" }: HomePageProps) {
     [settings.aboutStats]
   );
 
+  const aboutGalleryItems = useMemo(
+    () => settings.aboutGallery.filter((item) => item.src?.trim()),
+    [settings.aboutGallery]
+  );
+
+  const hasAboutContent = Boolean(
+    settings.aboutTitle?.trim() ||
+      settings.aboutDescription?.trim() ||
+      aboutPoints.length > 0 ||
+      aboutStats.length > 0 ||
+      aboutGalleryItems.length > 0
+  );
+
+  useEffect(() => {
+    if (location.hash !== "#about-us") return;
+    const timer = window.setTimeout(() => scrollToSection("about-us"), 150);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, location.hash]);
+
   const reviews = useMemo(
     () => apiReviews.filter((item) => item.comment?.trim()).slice(0, 3),
     [apiReviews]
   );
 
-  const bookingTo = isCustomer ? "/customer/bookings/new" : "/login";
-  const servicesTo = isCustomer ? "/customer/services" : "#services";
-  const serviceDetailTo = (id: string) =>
-    isCustomer ? `/customer/services/${id}` : "/login";
-  const quickBookTo = (id: string) =>
-    isCustomer ? `/customer/bookings/new?serviceId=${id}` : "/login";
-
-  const heroEyebrow = useMemo(
-    () => `${settings.name}${user?.name ? ` · Xin chào, ${user.name}` : ""}`,
-    [settings.name, user?.name]
-  );
+  const heroEyebrow = user?.name ? `Xin chào, ${user.name}` : "Chào mừng đến với";
+  const brandName = settings.name?.trim() || "Lumina Spa";
+  const customTagline = settings.tagline?.trim() || "";
+  const description = settings.description?.trim() || "";
+  const taglineIsBrand = customTagline.toLowerCase() === brandName.toLowerCase();
+  const heroSubtitle =
+    !customTagline || taglineIsBrand ? description || DEFAULT_HERO_SUBTITLE : customTagline;
+  const heroSupport =
+    !customTagline || taglineIsBrand
+      ? ""
+      : description && description !== customTagline
+        ? description
+        : "";
 
   return (
     <div>
@@ -136,23 +159,22 @@ export default function HomePage({ variant = "public" }: HomePageProps) {
             pauseMs={2000}
             className="text-xs uppercase tracking-[0.35em] text-spa-accent"
           />
-          <h2 className="mt-4 max-w-3xl text-4xl font-semibold leading-tight sm:text-5xl">
-            {settings.tagline || "Chào mừng đến với không gian chăm sóc của bạn"}
+          <h2 className="mt-4 max-w-3xl text-5xl font-semibold leading-tight sm:text-6xl">
+            {brandName}
           </h2>
-          {settings.description ? (
-            <p className="mt-5 max-w-xl text-base leading-7 text-white/85 sm:text-lg">
-              {settings.description}
-            </p>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-white/90 sm:text-lg">{heroSubtitle}</p>
+          {heroSupport ? (
+            <p className="mt-3 max-w-xl text-sm leading-7 text-white/75 sm:text-base">{heroSupport}</p>
           ) : null}
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
-              to={bookingTo}
+              to={paths.bookingsNew}
               className="rounded-full bg-spa-accent px-6 py-3 text-sm font-semibold text-spa-dark hover:bg-white"
             >
               Đặt lịch ngay
             </Link>
             <Link
-              to={servicesTo}
+              to={paths.services}
               className="rounded-full border border-white/40 px-6 py-3 text-sm text-white hover:bg-white/10"
             >
               Xem bảng dịch vụ
@@ -160,36 +182,6 @@ export default function HomePage({ variant = "public" }: HomePageProps) {
           </div>
         </div>
       </section>
-
-      {settings.aboutTitle || settings.aboutDescription || aboutPoints.length > 0 || aboutStats.length > 0 ? (
-        <section className="mx-auto max-w-6xl px-4 py-16">
-          <SectionHeading
-            eyebrow="Về chúng tôi"
-            title={settings.aboutTitle || "Về chúng tôi"}
-            description={settings.aboutDescription}
-          />
-          {aboutPoints.length > 0 ? (
-            <div className="mt-10 grid gap-6 md:grid-cols-3">
-              {aboutPoints.map((point, index) => (
-                <article key={`${point.title}-${index}`} className="rounded-2xl bg-spa-white p-6 shadow-sm">
-                  <h3 className="text-lg font-semibold text-spa-dark">{point.title}</h3>
-                  <p className="mt-3 leading-7 text-spa-muted">{point.text}</p>
-                </article>
-              ))}
-            </div>
-          ) : null}
-          {aboutStats.length > 0 ? (
-            <div className="mt-8 grid grid-cols-2 gap-4 rounded-2xl bg-spa-dark px-4 py-8 text-center text-white sm:grid-cols-4">
-              {aboutStats.map((stat, index) => (
-                <div key={`${stat.label}-${index}`}>
-                  <p className="text-3xl font-semibold text-spa-accent">{stat.value}</p>
-                  <p className="mt-1 text-sm text-white/75">{stat.label}</p>
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
 
       <section id="services" className="bg-spa-white/60 py-16">
         <div className="mx-auto max-w-6xl px-4">
@@ -226,13 +218,13 @@ export default function HomePage({ variant = "public" }: HomePageProps) {
                     <p className="text-sm text-spa-muted">{formatDuration(service.duration)}</p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <Link
-                        to={serviceDetailTo(service.id)}
+                        to={paths.service(service.id)}
                         className="rounded-full bg-spa-primary px-4 py-2 text-sm text-white hover:bg-spa-dark"
                       >
                         Xem chi tiết
                       </Link>
                       <Link
-                        to={quickBookTo(service.id)}
+                        to={paths.booking(service.id)}
                         className="rounded-full border border-spa-primary/25 px-4 py-2 text-sm text-spa-dark hover:bg-spa-primary/10"
                       >
                         Đặt lịch nhanh
@@ -243,14 +235,83 @@ export default function HomePage({ variant = "public" }: HomePageProps) {
               ))}
             </div>
           )}
-          {isCustomer ? (
-            <div className="mt-8 text-center">
-              <Link to="/customer/services" className="text-sm font-medium text-spa-primary hover:underline">
-                Xem tất cả dịch vụ
-              </Link>
-            </div>
-          ) : null}
+          <div className="mt-8 text-center">
+            <Link
+              to={paths.services}
+              className="text-sm font-medium text-spa-primary hover:underline"
+            >
+              Xem tất cả dịch vụ
+            </Link>
+          </div>
         </div>
+      </section>
+
+      <section id="about-us" className="scroll-mt-28 mx-auto max-w-6xl px-4 py-16">
+        <SectionHeading
+          eyebrow="Giới thiệu"
+          title={settings.aboutTitle?.trim() || "Về chúng tôi"}
+          description={
+            settings.aboutDescription?.trim() ||
+            (!hasAboutContent ? "Thông tin giới thiệu sẽ được cập nhật sớm." : undefined)
+          }
+        />
+        {aboutGalleryItems.length > 0 ? (
+          <div className="mt-10 space-y-6">
+            {[0, 2].map((start) => {
+              const row = aboutGalleryItems.slice(start, start + 2);
+              if (row.length === 0) return null;
+              return (
+                <div key={start} className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                  {row.map((item, index) => (
+                    <figure
+                      key={`${item.src}-${start + index}`}
+                      className="flex h-full flex-col overflow-hidden rounded-2xl bg-spa-white shadow-sm"
+                    >
+                      <div className="h-80 w-full shrink-0 overflow-hidden">
+                        <img
+                          src={item.src}
+                          alt={item.alt || item.caption || "Ảnh giới thiệu"}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <figcaption className="flex min-h-[5rem] flex-1 flex-col justify-start px-5 pb-5 pt-4 text-sm">
+                        {item.caption ? (
+                          <p className="font-medium text-spa-dark">{item.caption}</p>
+                        ) : null}
+                        {item.note ? (
+                          <p className={`text-spa-muted ${item.caption ? "mt-1" : ""}`}>{item.note}</p>
+                        ) : null}
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+        {aboutPoints.length > 0 ? (
+          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {aboutPoints.map((point, index) => (
+              <article
+                key={`${point.title}-${index}`}
+                className="flex h-full min-h-full flex-col rounded-2xl bg-spa-white p-6 pb-8 shadow-sm"
+              >
+                <h3 className="text-lg font-semibold text-spa-dark">{point.title}</h3>
+                <p className="mt-3 flex-1 leading-7 text-spa-muted">{point.text}</p>
+              </article>
+            ))}
+          </div>
+        ) : null}
+        {aboutStats.length > 0 ? (
+          <div className="mt-8 grid grid-cols-2 gap-4 rounded-2xl bg-spa-dark px-4 py-8 text-center text-white sm:grid-cols-4">
+            {aboutStats.map((stat, index) => (
+              <div key={`${stat.label}-${index}`}>
+                <p className="text-3xl font-semibold text-spa-accent">{stat.value}</p>
+                <p className="mt-1 text-sm text-white/75">{stat.label}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </section>
 
       {galleryItems.length > 0 ? (
