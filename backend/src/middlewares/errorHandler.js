@@ -4,31 +4,31 @@ function errorHandler(err, req, res, next) {
   }
 
   let statusCode = err.statusCode || 500;
-  let message = err.message || "Internal server error";
+  let message = err.message || "Đã xảy ra lỗi. Vui lòng thử lại.";
 
   if (err.code === "P2002") {
     statusCode = 409;
     const fields = err.meta?.target || [];
     if (fields.includes("email")) {
-      message = "Email already exists";
+      message = "Email đã được sử dụng";
     } else if (fields.includes("phone")) {
-      message = "Phone already exists";
+      message = "Số điện thoại đã được sử dụng";
     } else if (fields.includes("code")) {
-      message = "Coupon code already exists";
+      message = "Mã giảm giá đã tồn tại, vui lòng nhập mã khác";
     } else {
-      message = "Duplicate value";
+      message = "Dữ liệu bị trùng";
     }
   }
 
   if (err.code === "P2021" || err.code === "P2022") {
     statusCode = 503;
     message =
-      "Database schema is out of date. Run Prisma migrations on the server and restart the backend.";
+      "Cơ sở dữ liệu chưa cập nhật. Hãy chạy migration và khởi động lại máy chủ.";
   }
 
   if (err.code === "P2003") {
     statusCode = 400;
-    message = "Related record not found";
+    message = "Không tìm thấy dữ liệu liên quan";
   }
 
   if (statusCode >= 500 && !err.isOperational) {
@@ -39,7 +39,7 @@ function errorHandler(err, req, res, next) {
 
   const schemaOutOfDate = err.code === "P2021" || err.code === "P2022";
   const clientMessage =
-    err.isOperational || statusCode < 500 || schemaOutOfDate ? message : "Internal server error";
+    err.isOperational || statusCode < 500 || schemaOutOfDate ? message : "Đã xảy ra lỗi. Vui lòng thử lại.";
 
   const payload = {
     success: false,
@@ -60,7 +60,7 @@ function errorHandler(err, req, res, next) {
 function notFoundHandler(req, res) {
   return res.status(404).json({
     success: false,
-    message: "Route not found",
+    message: "Không tìm thấy đường dẫn",
   });
 }
 

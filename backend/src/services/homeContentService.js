@@ -11,10 +11,10 @@ const MAX_BANNER_SLIDES = 12;
 function normalizeBannerSlides(slides) {
   if (slides === undefined) return undefined;
   if (!Array.isArray(slides)) {
-    throw new AppError("bannerSlides must be an array", 400);
+    throw new AppError("Danh sách ảnh bìa không hợp lệ", 400);
   }
   if (slides.length > MAX_BANNER_SLIDES) {
-    throw new AppError(`Tối đa ${MAX_BANNER_SLIDES} ảnh banner`, 400);
+    throw new AppError(`Tối đa ${MAX_BANNER_SLIDES} ảnh bìa`, 400);
   }
 
   const usedOrders = new Set();
@@ -22,13 +22,13 @@ function normalizeBannerSlides(slides) {
     const image = String(raw?.image || "").trim();
     const sortOrder = Number(raw?.sortOrder);
     if (!image) {
-      throw new AppError(`Ảnh banner #${index + 1} là bắt buộc`, 400);
+      throw new AppError(`Ảnh bìa #${index + 1} là bắt buộc`, 400);
     }
     if (!Number.isInteger(sortOrder) || sortOrder < 1) {
-      throw new AppError(`Số thứ tự banner #${index + 1} phải là số nguyên ≥ 1`, 400);
+      throw new AppError(`Số thứ tự ảnh bìa #${index + 1} phải là số nguyên từ 1 trở lên`, 400);
     }
     if (usedOrders.has(sortOrder)) {
-      throw new AppError("Số thứ tự banner không được trùng nhau", 409);
+      throw new AppError("Số thứ tự ảnh bìa không được trùng nhau", 409);
     }
     usedOrders.add(sortOrder);
 

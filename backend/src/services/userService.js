@@ -3,12 +3,32 @@ const AppError = require("../utils/appError");
 const { toPublicUser } = require("../utils/userMapper");
 const activityLog = require("./activityLogService");
 
-async function updateProfile(userId, { name, phone, avatar, marketingEmailOptIn }) {
+function profileInclude() {
+  return {
+    role: true,
+    customer: { select: { id: true, dateOfBirth: true, gender: true } },
+  };
+}
+
+function formatDateOnly(value) {
+  if (!value) return null;
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    return value.slice(0, 10);
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+async function updateProfile(userId, { name, phone, avatar, marketingEmailOptIn, dateOfBirth, gender }) {
   const existing = await prisma.user.findUnique({
     where: { id: userId },
-    include: { role: true, customer: { select: { id: true } } },
+    include: profileInclude(),
   });
-  if (!existing) throw new AppError("User not found", 404);
+  if (!existing) throw new AppError("Không tìm thấy tài khoản", 404);
   if (phone) {
     const existing = await prisma.user.findFirst({
       where: {
@@ -18,8 +38,16 @@ async function updateProfile(userId, { name, phone, avatar, marketingEmailOptIn 
     });
 
     if (existing) {
-      throw new AppError("Phone already exists", 409);
+      throw new AppError("Số điện thoại đã được sử dụng", 409);
     }
+  }
+
+  const isCustomer = existing.role?.name === "CUSTOMER";
+  if ((dateOfBirth !== undefined || gender !== undefined) && !isCustomer) {
+    throw new AppError("Chỉ khách hàng mới cập nhật ngày sinh và giới tính", 400);
+  }
+  if ((dateOfBirth !== undefined || gender !== undefined) && !existing.customer) {
+    throw new AppError("Không tìm thấy hồ sơ khách hàng", 404);
   }
 
   const data = {};
@@ -30,13 +58,36 @@ async function updateProfile(userId, { name, phone, avatar, marketingEmailOptIn 
     data.marketingEmailOptIn = Boolean(marketingEmailOptIn);
   }
 
-  const user = await prisma.user.update({
-    where: { id: userId },
-    data,
-    include: { role: true },
+  const customerData = {};
+  if (dateOfBirth !== undefined) {
+    customerData.dateOfBirth = new Date(`${dateOfBirth}T00:00:00.000Z`);
+  }
+  if (gender !== undefined) {
+    customerData.gender = gender;
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (Object.keys(data).length > 0) {
+      await tx.user.update({
+        where: { id: userId },
+        data,
+      });
+    }
+    if (Object.keys(customerData).length > 0) {
+      await tx.customer.update({
+        where: { id: existing.customer.id },
+        data: customerData,
+      });
+    }
   });
 
-  if (existing.role?.name === "CUSTOMER" && existing.customer) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: profileInclude(),
+  });
+  if (!user) throw new AppError("Không tìm thấy tài khoản", 404);
+
+  if (isCustomer && existing.customer) {
     await activityLog.record({
       actorUserId: userId,
       action: "CUSTOMER_UPDATE",
@@ -45,8 +96,20 @@ async function updateProfile(userId, { name, phone, avatar, marketingEmailOptIn 
       targetId: existing.customer.id,
       targetLabel: user.name,
       summary: `Cập nhật hồ sơ ${user.name}`,
-      beforeData: { name: existing.name, phone: existing.phone, avatar: existing.avatar },
-      afterData: { name: user.name, phone: user.phone, avatar: user.avatar },
+      beforeData: {
+        name: existing.name,
+        phone: existing.phone,
+        avatar: existing.avatar,
+        dateOfBirth: formatDateOnly(existing.customer.dateOfBirth),
+        gender: existing.customer.gender,
+      },
+      afterData: {
+        name: user.name,
+        phone: user.phone,
+        avatar: user.avatar,
+        dateOfBirth: formatDateOnly(user.customer?.dateOfBirth),
+        gender: user.customer?.gender || null,
+      },
     });
   }
 
@@ -56,7 +119,7 @@ async function updateProfile(userId, { name, phone, avatar, marketingEmailOptIn 
 async function getProfile(userId) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    include: { role: true },
+    include: profileInclude(),
   });
   if (!user) {
     throw new AppError("Không tìm thấy tài khoản.", 404);

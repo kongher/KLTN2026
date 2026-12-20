@@ -1,7 +1,7 @@
 import api from "./api";
 import type { ApiSuccess } from "../types/auth";
 import type { Pagination } from "../types/service";
-import type { BookingPaymentStatus, PaymentDetails, PaymentType } from "../types/payment";
+import type { BookingPaymentStatus, PaymentDetails } from "../types/payment";
 
 type PaginatedPayments = ApiSuccess<AdminPaymentRow[]> & { pagination: Pagination };
 
@@ -23,37 +23,17 @@ export type AdminPaymentRow = {
   bookingRemaining: number;
   staffId: string | null;
   staffName: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  serviceName: string | null;
+  bookingDate: string;
+  startTime: string;
+  endTime: string;
   createdAt: string;
 };
 
-export async function createVnpayPayment(bookingId: string, paymentType: PaymentType) {
-  const { data } = await api.post<
-    ApiSuccess<{
-      paymentUrl: string;
-      amount: number;
-      paymentType: PaymentType;
-      depositPercent: number;
-      transactionRef: string;
-    }>
-  >("/payments/vnpay/create", { bookingId, paymentType });
-  return data.data;
-}
-
 export async function fetchBookingPayments(bookingId: string) {
   const { data } = await api.get<ApiSuccess<PaymentDetails>>(`/payments/booking/${bookingId}`);
-  return data.data;
-}
-
-export async function confirmPayAtSpa(bookingId: string) {
-  const { data } = await api.post<
-    ApiSuccess<{
-      id: string;
-      bookingCode: string;
-      status: string;
-      paymentMethod: "PAY_AT_SPA";
-      paymentStatus: "UNPAID";
-    }>
-  >(`/payments/booking/${bookingId}/pay-at-spa`);
   return data.data;
 }
 
@@ -107,6 +87,10 @@ export async function fetchAdminPayments(query: {
   search?: string;
   staffId?: string;
   bookingPaymentStatus?: string;
+  paymentType?: string;
+  preset?: string;
+  from?: string;
+  to?: string;
 }) {
   const params = new URLSearchParams();
   Object.entries(query).forEach(([key, value]) => {

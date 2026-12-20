@@ -44,15 +44,13 @@ const EMPTY_SUMMARY: ManagedAccountSummary = { total: 0, staff: 0, customers: 0 
 
 function actionDescription(action: PendingAction) {
   const name = action.account.name;
-  const customer = action.account.accountType === "CUSTOMER";
   if (action.type === "lock") {
     return `${name} sẽ không thể đăng nhập hoặc tiếp tục dùng phiên hiện tại cho đến khi được mở khóa. Lịch hẹn đang có không tự hủy.`;
   }
   if (action.type === "unlock") {
     return `Cho phép ${name} đăng nhập trở lại.`;
   }
-  const roleLabel = customer ? "Khách hàng" : "Nhân viên";
-  return `${roleLabel} ${name} sẽ bị xóa khỏi hệ thống nếu chưa có lịch hẹn hoặc giao dịch liên quan. Lịch sử đặt lịch được giữ nguyên. Bấm Đóng để hủy.`;
+  return "";
 }
 
 function statusClass(status: AccountStatus) {
@@ -82,6 +80,7 @@ export default function AccountList() {
   const [toast, setToast] = useState("");
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [working, setWorking] = useState(false);
+  const [deletedName, setDeletedName] = useState("");
 
   async function load() {
     setLoading(true);
@@ -118,6 +117,12 @@ export default function AccountList() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  useEffect(() => {
+    if (!deletedName) return;
+    const timer = window.setTimeout(() => setDeletedName(""), 2000);
+    return () => window.clearTimeout(timer);
+  }, [deletedName]);
+
   function isSelf(account: ManagedAccount) {
     return user?.id === account.userId;
   }
@@ -136,7 +141,7 @@ export default function AccountList() {
         } else {
           await deleteStaff(account.id!);
         }
-        setMessage(`Đã xóa tài khoản của ${account.name}`);
+        setDeletedName(account.name);
       } else if (customer) {
         await changeCustomerLock(account.id!, type === "lock");
         if (type === "lock") {
@@ -175,9 +180,6 @@ export default function AccountList() {
       <div className="mb-6">
         <p className="text-xs uppercase tracking-[0.25em] text-[#C9A46C]">Tài khoản & Bảo mật</p>
         <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Quản trị tài khoản</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-spa-muted">
-          Quản lý tài khoản nhân viên và khách hàng trong hệ thống.
-        </p>
       </div>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
@@ -360,6 +362,20 @@ export default function AccountList() {
         onConfirm={() => void runPending()}
         onCancel={() => setPending(null)}
       />
+      {deletedName ? (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="account-delete-success-title"
+            className="w-full max-w-sm rounded-2xl bg-white px-6 py-7 text-center shadow-lg"
+          >
+            <p id="account-delete-success-title" className="text-base font-medium text-stone-900">
+              Bạn đã xóa {deletedName} thành công.
+            </p>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

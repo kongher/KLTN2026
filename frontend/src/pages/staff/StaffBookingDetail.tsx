@@ -172,8 +172,8 @@ export default function StaffBookingDetail() {
   }
 
   const canCollect =
+    booking.status === "COMPLETED" &&
     (booking.remainingAmount ?? 0) > 0 &&
-    ["PENDING", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "NO_SHOW"].includes(booking.status) &&
     booking.paymentStatus !== "REFUNDED" &&
     booking.paymentStatus !== "PARTIALLY_REFUNDED";
   const simpleAction =
@@ -192,9 +192,6 @@ export default function StaffBookingDetail() {
           <h2 className="mt-1 text-2xl font-semibold text-spa-dark">
             {booking.service?.name || "Lịch hẹn"}
           </h2>
-          <p className="mt-2 text-sm text-spa-muted">
-            Xác nhận lịch, bắt đầu và hoàn thành dịch vụ. Thanh toán được ghi nhận riêng khi đã nhận tiền.
-          </p>
         </div>
         <Link to="/staff/bookings" className="rounded-full border px-5 py-2.5 text-sm">
           Quay lại
@@ -283,7 +280,7 @@ export default function StaffBookingDetail() {
               type="button"
               disabled={busy}
               onClick={() => setPayOpen(true)}
-              className="rounded-full border border-spa-primary/30 px-5 py-2.5 text-spa-dark hover:bg-spa-primary/10 disabled:opacity-50"
+              className="rounded-full bg-green-600 px-5 py-2.5 text-white hover:bg-green-700 disabled:opacity-50"
             >
               Xác nhận thanh toán
             </button>

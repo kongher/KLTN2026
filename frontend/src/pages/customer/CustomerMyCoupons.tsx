@@ -4,6 +4,7 @@ import { fetchMyCoupons } from "../../services/couponService";
 import type { CustomerCouponItem } from "../../types/coupon";
 import { formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { CUSTOMER_COUPON_STATUS_LABEL } from "../../utils/statusLabels";
 
 function CouponCard({ coupon }: { coupon: CustomerCouponItem }) {
   return (
@@ -18,7 +19,7 @@ function CouponCard({ coupon }: { coupon: CustomerCouponItem }) {
           ? ` · Đơn tối thiểu ${formatPrice(coupon.minOrderAmount)}`
           : ""}
       </p>
-      <p className="mt-2 text-xs font-medium text-spa-dark">Trạng thái: {coupon.status}</p>
+      <p className="mt-2 text-xs font-medium text-spa-dark">Trạng thái: {CUSTOMER_COUPON_STATUS_LABEL[coupon.status] || coupon.status}</p>
     </article>
   );
 }

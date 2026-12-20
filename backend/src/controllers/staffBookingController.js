@@ -7,17 +7,17 @@ const list = asyncHandler(async (req, res) => {
     req.query,
     req.user.userId
   );
-  return success(res, "Staff bookings fetched", items, 200, { pagination });
+  return success(res, "Đã tải danh sách lịch hẹn", items, 200, { pagination });
 });
 
 const pendingCount = asyncHandler(async (req, res) => {
   const count = await bookingService.countPendingStaffBookings(req.user.userId);
-  return success(res, "Pending bookings count", { count });
+  return success(res, "Đã tải số lịch đang chờ", { count });
 });
 
 const getById = asyncHandler(async (req, res) => {
   const data = await bookingService.getStaffBookingById(req.params.id, req.user.userId);
-  return success(res, "Staff booking fetched", data);
+  return success(res, "Đã tải lịch hẹn", data);
 });
 
 const confirm = asyncHandler(async (req, res) => {
@@ -26,7 +26,7 @@ const confirm = asyncHandler(async (req, res) => {
     req.user.userId,
     "confirm"
   );
-  return success(res, "Booking confirmed", data);
+  return success(res, "Đã xác nhận lịch hẹn", data);
 });
 
 const reject = asyncHandler(async (req, res) => {
@@ -36,7 +36,7 @@ const reject = asyncHandler(async (req, res) => {
     "reject",
     req.body || {}
   );
-  return success(res, "Booking rejected", data);
+  return success(res, "Đã từ chối lịch hẹn", data);
 });
 
 const cancel = asyncHandler(async (req, res) => {
@@ -46,7 +46,7 @@ const cancel = asyncHandler(async (req, res) => {
     "cancel",
     req.body || {}
   );
-  return success(res, "Booking cancelled", data);
+  return success(res, "Đã hủy lịch hẹn", data);
 });
 
 const start = asyncHandler(async (req, res) => {
@@ -55,7 +55,7 @@ const start = asyncHandler(async (req, res) => {
     req.user.userId,
     "start"
   );
-  return success(res, "Booking started", data);
+  return success(res, "Đã bắt đầu lịch hẹn", data);
 });
 
 const complete = asyncHandler(async (req, res) => {
@@ -64,7 +64,7 @@ const complete = asyncHandler(async (req, res) => {
     req.user.userId,
     "complete"
   );
-  return success(res, "Booking completed", data);
+  return success(res, "Đã hoàn thành lịch hẹn", data);
 });
 
 const noShow = asyncHandler(async (req, res) => {
@@ -73,7 +73,7 @@ const noShow = asyncHandler(async (req, res) => {
     req.user.userId,
     "noShow"
   );
-  return success(res, "Booking marked as no-show", data);
+  return success(res, "Đã ghi nhận khách không đến", data);
 });
 
 module.exports = {

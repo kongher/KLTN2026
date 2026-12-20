@@ -83,7 +83,6 @@ export default function PaymentCollectDialog({
         <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Thanh toán</p>
         <h3 className="mt-1 text-xl font-semibold text-spa-dark">Xác nhận thanh toán</h3>
         <p className="mt-2 text-sm text-spa-muted">
-          Ghi nhận số tiền đã nhận. Khách không bắt buộc thanh toán ngay khi dịch vụ hoàn thành.
         </p>
 
         <dl className="mt-5 space-y-3 text-sm">

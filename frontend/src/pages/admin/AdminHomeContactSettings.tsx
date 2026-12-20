@@ -31,7 +31,7 @@ export default function AdminHomeContactSettings() {
               required
             />
           </AdminSettingsField>
-          <AdminSettingsField label="Hotline">
+          <AdminSettingsField label="Điện thoại">
             <input className={inputClass} value={form.phone} onChange={(e) => patch("phone", e.target.value)} />
           </AdminSettingsField>
           <AdminSettingsField label="Email">
@@ -67,7 +67,7 @@ export default function AdminHomeContactSettings() {
           <AdminSettingsField label="Zalo OA">
             <input className={inputClass} value={form.zalo} onChange={(e) => patch("zalo", e.target.value)} />
           </AdminSettingsField>
-          <AdminSettingsField label="Link Google Maps (embed)">
+          <AdminSettingsField label="Liên kết bản đồ Google">
             <input className={inputClass} value={form.mapSrc} onChange={(e) => patch("mapSrc", e.target.value)} />
           </AdminSettingsField>
         </div>

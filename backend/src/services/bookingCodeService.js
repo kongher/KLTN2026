@@ -13,14 +13,14 @@ function formatDayKey(date = new Date()) {
   const month = parts.find((p) => p.type === "month")?.value;
   const day = parts.find((p) => p.type === "day")?.value;
   if (!year || !month || !day) {
-    throw new AppError("Failed to format booking day key", 500);
+    throw new AppError("Không tạo được mã ngày của lịch hẹn", 500);
   }
   return `${year}${month}${day}`;
 }
 
 function formatBookingCode(dayKey, sequence) {
   if (sequence < 1 || sequence > 99999) {
-    throw new AppError("Daily booking code sequence overflow", 503);
+    throw new AppError("Đã hết số thứ tự lịch hẹn trong ngày", 503);
   }
   const suffix = sequence <= 999 ? String(sequence).padStart(3, "0") : String(sequence);
   return `BK${dayKey}${suffix}`;
@@ -42,7 +42,7 @@ async function allocateBookingCode(tx) {
   const rows = await tx.$queryRaw`SELECT LAST_INSERT_ID() AS seq`;
   const sequence = Number(rows?.[0]?.seq);
   if (!Number.isInteger(sequence) || sequence < 1) {
-    throw new AppError("Failed to allocate booking code", 500);
+    throw new AppError("Không tạo được mã lịch hẹn", 500);
   }
 
   return formatBookingCode(dayKey, sequence);

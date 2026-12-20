@@ -229,7 +229,7 @@ export default function BookingWizard() {
     setSubmitting(true);
     setError("");
     try {
-      const booking = await createBooking({
+      await createBooking({
         serviceId: draft.serviceId,
         staffId: draft.staffId,
         bookingDate: draft.bookingDate,
@@ -238,7 +238,7 @@ export default function BookingWizard() {
         customerCouponId: draft.customerCouponId,
       });
       clearPendingBooking();
-      navigate(`/customer/bookings/${booking.id}/pay`, { replace: true });
+      navigate("/customer/bookings?booked=1", { replace: true });
     } catch (err) {
       submitLock.current = false;
       setError(getErrorMessage(err, "Không tạo được lịch hẹn"));

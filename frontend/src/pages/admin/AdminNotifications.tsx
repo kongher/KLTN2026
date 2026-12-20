@@ -15,6 +15,7 @@ import type {
 } from "../../types/notification";
 import type { Pagination } from "../../types/service";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { EMAIL_SEND_STATUS_LABEL } from "../../utils/statusLabels";
 
 const TARGET_LABEL: Record<EmailTargetType, string> = {
   ALL_STAFF: "Tất cả nhân viên",
@@ -190,7 +191,7 @@ export default function AdminNotifications() {
                 <tr key={row.id} className="border-t">
                   <td className="px-4 py-3">{row.userName}</td>
                   <td className="px-4 py-3">{row.email}</td>
-                  <td className="px-4 py-3">{row.status}</td>
+                  <td className="px-4 py-3">{EMAIL_SEND_STATUS_LABEL[row.status] || row.status}</td>
                   <td className="px-4 py-3">
                     {row.sentAt ? new Date(row.sentAt).toLocaleString("vi-VN") : "—"}
                   </td>

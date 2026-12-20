@@ -23,7 +23,7 @@ function normalizePhone(phone) {
 function otpPepper() {
   const pepper = process.env.OTP_PEPPER || process.env.JWT_SECRET;
   if (!pepper) {
-    throw new AppError("Server configuration error", 500);
+    throw new AppError("Máy chủ chưa được cấu hình đúng", 500);
   }
   return pepper;
 }
@@ -67,9 +67,9 @@ async function assertRegisterable({ email, phone }) {
 
   if (existing) {
     if (existing.email === normalizedEmail) {
-      throw new AppError("Email already exists", 409);
+      throw new AppError("Email đã được sử dụng", 409);
     }
-    throw new AppError("Phone already exists", 409);
+    throw new AppError("Số điện thoại đã được sử dụng", 409);
   }
 }
 
@@ -100,14 +100,14 @@ function nextSendCount(record, now) {
   const sendCount = hourElapsed ? 1 : record.sendCount + 1;
   if (sendCount > MAX_SENDS_PER_HOUR) {
     throw new AppError(
-      "Too many verification requests. Please try again later.",
+      "Bạn đã yêu cầu mã quá nhiều lần. Vui lòng thử lại sau.",
       429
     );
   }
   return { sendCount, resetWindow: hourElapsed };
 }
 
-async function startRegistration({ name, email, phone, password }) {
+async function startRegistration({ name, email, phone, password, dateOfBirth, gender }) {
   await assertRegisterable({ email, phone });
 
   const normalizedEmail = normalizeEmail(email);
@@ -126,6 +126,8 @@ async function startRegistration({ name, email, phone, password }) {
       email: normalizedEmail,
       phone: normalizedPhone,
       name: name.trim(),
+      dateOfBirth: new Date(`${dateOfBirth}T00:00:00.000Z`),
+      gender,
       passwordHash,
       otpHash: hashOtpCode(otpCode),
       expiresAt,
@@ -148,24 +150,24 @@ async function verifyRegistrationOtp({ email, otp }) {
   const code = String(otp || "").trim();
 
   if (!/^\d{6}$/.test(code)) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   const record = await findActiveOtpRecord(normalizedEmail);
   if (!record) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   if (record.failedAttempts >= MAX_FAILED_ATTEMPTS) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   if (record.usedAt) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   if (new Date(record.expiresAt).getTime() <= Date.now()) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   if (!verifyOtpCode(code, record.otpHash)) {
@@ -173,7 +175,7 @@ async function verifyRegistrationOtp({ email, otp }) {
       where: { id: record.id },
       data: { failedAttempts: { increment: 1 } },
     });
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   const existing = await prisma.user.findFirst({
@@ -187,7 +189,7 @@ async function verifyRegistrationOtp({ email, otp }) {
       where: { id: record.id },
       data: { usedAt: new Date() },
     });
-    throw new AppError("Email already exists", 409);
+    throw new AppError("Email đã được sử dụng", 409);
   }
 
   const customerRole = await prisma.role.findUnique({
@@ -195,7 +197,11 @@ async function verifyRegistrationOtp({ email, otp }) {
   });
 
   if (!customerRole) {
-    throw new AppError("Customer role is not configured", 500);
+    throw new AppError("Chưa cấu hình vai trò khách hàng", 500);
+  }
+
+  if (!record.dateOfBirth || !record.gender) {
+    throw new AppError("Thông tin đăng ký chưa đầy đủ. Vui lòng đăng ký lại.", 400);
   }
 
   const user = await prisma.$transaction(async (tx) => {
@@ -215,6 +221,8 @@ async function verifyRegistrationOtp({ email, otp }) {
     await tx.customer.create({
       data: {
         userId: created.id,
+        dateOfBirth: record.dateOfBirth,
+        gender: record.gender,
       },
     });
 
@@ -239,23 +247,23 @@ async function resendRegistrationOtp({ email }) {
   const record = await findActiveOtpRecord(normalizedEmail);
 
   if (!record || record.usedAt) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   const cooldownEnds = new Date(record.lastSentAt).getTime() + RESEND_COOLDOWN_MS;
   if (Date.now() < cooldownEnds) {
-    throw new AppError("Please wait before requesting a new code", 429);
+    throw new AppError("Vui lòng đợi một lát trước khi gửi lại mã", 429);
   }
 
   if (new Date(record.expiresAt).getTime() <= Date.now()) {
     throw new AppError(
-      "Verification has expired. Please register again to receive a new code.",
+      "Mã xác thực đã hết hạn. Vui lòng đăng ký lại để nhận mã mới.",
       400
     );
   }
 
   if (record.failedAttempts >= MAX_FAILED_ATTEMPTS) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   const otpCode = generateOtpCode();

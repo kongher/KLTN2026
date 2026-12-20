@@ -95,14 +95,14 @@ function buildEmailChangeOtpContent(otpCode, name) {
 
 async function sendEmailChangeOtpEmail({ to, name, otpCode }) {
   if (!isSmtpConfigured()) {
-    throw new AppError("Email service is not available. Please try again later.", 503);
+    throw new AppError("Dịch vụ email chưa được cấu hình. Vui lòng thử lại sau.", 503);
   }
 
   const transporter = getMailTransporter();
   const from = getMailFromAddress();
 
   if (!transporter || !from) {
-    throw new AppError("Email service is not available. Please try again later.", 503);
+    throw new AppError("Dịch vụ email chưa được cấu hình. Vui lòng thử lại sau.", 503);
   }
 
   const { text, html } = buildEmailChangeOtpContent(otpCode, name);
@@ -116,14 +116,14 @@ async function sendEmailChangeOtpEmail({ to, name, otpCode }) {
       html,
     });
   } catch {
-    throw new AppError("Unable to send verification email. Please try again later.", 503);
+    throw new AppError("Không thể gửi email xác thực. Vui lòng thử lại sau.", 503);
   }
 }
 
 async function sendPasswordResetOtpEmail({ to, name, otpCode }) {
   if (!isSmtpConfigured()) {
     throw new AppError(
-      "Email service is not available. Please try again later.",
+      "Dịch vụ email chưa được cấu hình. Vui lòng thử lại sau.",
       503
     );
   }
@@ -133,7 +133,7 @@ async function sendPasswordResetOtpEmail({ to, name, otpCode }) {
 
   if (!transporter || !from) {
     throw new AppError(
-      "Email service is not available. Please try again later.",
+      "Dịch vụ email chưa được cấu hình. Vui lòng thử lại sau.",
       503
     );
   }
@@ -150,7 +150,7 @@ async function sendPasswordResetOtpEmail({ to, name, otpCode }) {
     });
   } catch {
     throw new AppError(
-      "Unable to send verification email. Please try again later.",
+      "Không thể gửi email xác thực. Vui lòng thử lại sau.",
       503
     );
   }
@@ -159,7 +159,7 @@ async function sendPasswordResetOtpEmail({ to, name, otpCode }) {
 async function sendRegistrationOtpEmail({ to, name, otpCode }) {
   if (!isSmtpConfigured()) {
     throw new AppError(
-      "Email service is not available. Please try again later.",
+      "Dịch vụ email chưa được cấu hình. Vui lòng thử lại sau.",
       503
     );
   }
@@ -169,7 +169,7 @@ async function sendRegistrationOtpEmail({ to, name, otpCode }) {
 
   if (!transporter || !from) {
     throw new AppError(
-      "Email service is not available. Please try again later.",
+      "Dịch vụ email chưa được cấu hình. Vui lòng thử lại sau.",
       503
     );
   }
@@ -186,7 +186,7 @@ async function sendRegistrationOtpEmail({ to, name, otpCode }) {
     });
   } catch {
     throw new AppError(
-      "Unable to send verification email. Please try again later.",
+      "Không thể gửi email xác thực. Vui lòng thử lại sau.",
       503
     );
   }
@@ -234,13 +234,13 @@ function buildBroadcastEmailContent({ name, title, content, sentAt }) {
 
 async function sendBroadcastEmail({ to, name, title, content, sentAt }) {
   if (!isSmtpConfigured()) {
-    throw new AppError("Email service is not available", 503);
+    throw new AppError("Dịch vụ email chưa được cấu hình", 503);
   }
 
   const transporter = getMailTransporter();
   const from = getMailFromAddress();
   if (!transporter || !from) {
-    throw new AppError("Email service is not available", 503);
+    throw new AppError("Dịch vụ email chưa được cấu hình", 503);
   }
 
   const { text, html } = buildBroadcastEmailContent({ name, title, content, sentAt });
@@ -315,13 +315,13 @@ function buildCouponAssignedEmail({ name, voucher }) {
 
 async function sendCouponAssignedEmail({ to, name, voucher }) {
   if (!isSmtpConfigured()) {
-    throw new Error("Email service is not configured");
+    throw new Error("Dịch vụ email chưa được cấu hình");
   }
 
   const transporter = getMailTransporter();
   const from = getMailFromAddress();
   if (!transporter || !from) {
-    throw new Error("Email transporter is not available");
+    throw new Error("Không thể gửi email lúc này");
   }
 
   const { text, html } = buildCouponAssignedEmail({ name, voucher });

@@ -6,17 +6,17 @@ const create = validate((req) => {
   const { bookingId, rating, comment } = req.body || {};
 
   if (!isUuid(bookingId)) {
-    errors.push("Invalid bookingId");
+    errors.push("Mã lịch hẹn không hợp lệ");
   }
 
   const value = Number(rating);
   if (!Number.isInteger(value) || value < 1 || value > 5) {
-    errors.push("Rating must be between 1 and 5");
+    errors.push("Số sao phải từ 1 đến 5");
   }
 
   if (comment !== undefined && comment !== null && comment !== "") {
     if (typeof comment !== "string" || comment.trim().length > 1000) {
-      errors.push("Comment must be at most 1000 characters");
+      errors.push("Nhận xét tối đa 1000 ký tự");
     }
   }
 
@@ -28,28 +28,35 @@ const update = validate((req) => {
   const body = req.body || {};
   const { rating, comment } = body;
 
-  const forbiddenKeys = ["bookingId", "customerId", "serviceId", "staffId", "status", "id"];
-  for (const key of forbiddenKeys) {
+  const forbiddenKeys = {
+    bookingId: "lịch hẹn",
+    customerId: "khách hàng",
+    serviceId: "dịch vụ",
+    staffId: "nhân viên",
+    status: "trạng thái",
+    id: "mã đánh giá",
+  };
+  for (const [key, label] of Object.entries(forbiddenKeys)) {
     if (Object.prototype.hasOwnProperty.call(body, key)) {
-      errors.push(`${key} cannot be changed`);
+      errors.push(`Không được thay đổi ${label}`);
     }
   }
 
   if (rating !== undefined) {
     const value = Number(rating);
     if (!Number.isInteger(value) || value < 1 || value > 5) {
-      errors.push("Rating must be between 1 and 5");
+      errors.push("Số sao phải từ 1 đến 5");
     }
   }
 
   if (comment !== undefined && comment !== null && comment !== "") {
     if (typeof comment !== "string" || comment.trim().length > 1000) {
-      errors.push("Comment must be at most 1000 characters");
+      errors.push("Nhận xét tối đa 1000 ký tự");
     }
   }
 
   if (rating === undefined && comment === undefined) {
-    errors.push("At least one field is required");
+    errors.push("Vui lòng nhập ít nhất một thông tin");
   }
 
   return errors;
@@ -57,13 +64,13 @@ const update = validate((req) => {
 
 const idParam = validate((req) => {
   const errors = [];
-  if (!isUuid(req.params.id)) errors.push("Invalid review id");
+  if (!isUuid(req.params.id)) errors.push("Mã đánh giá không hợp lệ");
   return errors;
 });
 
 const serviceIdParam = validate((req) => {
   const errors = [];
-  if (!isUuid(req.params.serviceId)) errors.push("Invalid service id");
+  if (!isUuid(req.params.serviceId)) errors.push("Mã dịch vụ không hợp lệ");
   return errors;
 });
 
@@ -71,7 +78,7 @@ const status = validate((req) => {
   const errors = [];
   const value = req.body?.status;
   if (value !== "VISIBLE" && value !== "HIDDEN") {
-    errors.push("Status must be VISIBLE or HIDDEN");
+    errors.push("Trạng thái đánh giá phải là hiện hoặc ẩn");
   }
   return errors;
 });

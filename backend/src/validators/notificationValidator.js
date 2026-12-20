@@ -6,15 +6,15 @@ const create = validate((req) => {
   const { title, content, targetType, category, userIds } = req.body || {};
 
   if (!isNonEmptyString(title) || title.trim().length < 2 || title.trim().length > 200) {
-    errors.push("Title must be 2-200 characters");
+    errors.push("Tiêu đề phải từ 2 đến 200 ký tự");
   }
 
   if (!isNonEmptyString(content) || content.trim().length < 2 || content.trim().length > 5000) {
-    errors.push("Content must be 2-5000 characters");
+    errors.push("Nội dung phải từ 2 đến 5000 ký tự");
   }
 
   if (!["ALL_STAFF", "ALL_CUSTOMER", "SPECIFIC"].includes(targetType)) {
-    errors.push("Invalid target type");
+    errors.push("Đối tượng nhận thông báo không hợp lệ");
   }
 
   if (
@@ -22,14 +22,14 @@ const create = validate((req) => {
     category !== "OPERATIONAL" &&
     category !== "PROMOTIONAL"
   ) {
-    errors.push("Invalid category");
+    errors.push("Danh mục không hợp lệ");
   }
 
   if (targetType === "SPECIFIC") {
     if (!Array.isArray(userIds) || userIds.length === 0) {
-      errors.push("userIds is required for specific recipients");
+      errors.push("Vui lòng chọn người nhận cụ thể");
     } else if (userIds.some((id) => !isUuid(id))) {
-      errors.push("Invalid user id in userIds");
+      errors.push("Danh sách người nhận có mã không hợp lệ");
     }
   }
 
@@ -38,7 +38,7 @@ const create = validate((req) => {
 
 const idParam = validate((req) => {
   const errors = [];
-  if (!isUuid(req.params.id)) errors.push("Invalid notification id");
+  if (!isUuid(req.params.id)) errors.push("Mã thông báo không hợp lệ");
   return errors;
 });
 

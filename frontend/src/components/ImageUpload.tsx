@@ -39,7 +39,7 @@ export default function ImageUpload({
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      setError("Chỉ chấp nhận file ảnh");
+      setError("Chỉ chấp nhận tệp ảnh");
       return;
     }
 
@@ -87,7 +87,7 @@ export default function ImageUpload({
             onClick={() => inputRef.current?.click()}
             className={primaryUploadClass}
           >
-            {uploading ? "Đang tải..." : value ? "Đổi ảnh" : "Upload ảnh"}
+            {uploading ? "Đang tải..." : value ? "Đổi ảnh" : "Tải ảnh lên"}
           </button>
           {value ? (
             <button
@@ -131,7 +131,7 @@ export default function ImageUpload({
           onClick={() => inputRef.current?.click()}
           className="rounded-full bg-spa-primary px-4 py-2 text-white hover:bg-spa-dark disabled:opacity-50"
         >
-          {uploading ? "Đang tải..." : value ? "Đổi ảnh" : "Upload ảnh"}
+          {uploading ? "Đang tải..." : value ? "Đổi ảnh" : "Tải ảnh lên"}
         </button>
         {value ? (
           <button

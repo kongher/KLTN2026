@@ -23,12 +23,12 @@ function validateSettings(req) {
   if (!optionalString(body.email, 120)) errors.push("Email quá dài");
   if (!optionalString(body.hoursWeekday, 120)) errors.push("Giờ mở cửa quá dài");
   if (!optionalString(body.hoursWeekend, 120)) errors.push("Giờ cuối tuần quá dài");
-  if (!optionalString(body.mapSrc, 1000)) errors.push("Link bản đồ quá dài");
-  if (!optionalString(body.facebook, 300)) errors.push("Link Facebook quá dài");
-  if (!optionalString(body.instagram, 300)) errors.push("Link Instagram quá dài");
-  if (!optionalString(body.zalo, 300)) errors.push("Link Zalo quá dài");
-  if (!optionalString(body.heroImage, 500)) errors.push("Ảnh hero quá dài");
-  if (!optionalString(body.heroVideo, 500)) errors.push("Video hero quá dài");
+  if (!optionalString(body.mapSrc, 1000)) errors.push("Liên kết bản đồ quá dài");
+  if (!optionalString(body.facebook, 300)) errors.push("Liên kết Facebook quá dài");
+  if (!optionalString(body.instagram, 300)) errors.push("Liên kết Instagram quá dài");
+  if (!optionalString(body.zalo, 300)) errors.push("Liên kết Zalo quá dài");
+  if (!optionalString(body.heroImage, 500)) errors.push("Ảnh phần mở đầu quá dài");
+  if (!optionalString(body.heroVideo, 500)) errors.push("Đường dẫn video phần mở đầu quá dài");
 
   if (body.aboutPoints !== undefined && !arrayOfObjects(body.aboutPoints, 0, 6)) {
     errors.push("Tối đa 6 điểm nổi bật");
@@ -49,7 +49,7 @@ function validateSettings(req) {
     errors.push("Tối đa 8 ưu đãi");
   }
   if (body.bannerSlides !== undefined && !arrayOfObjects(body.bannerSlides, 0, 12)) {
-    errors.push("Tối đa 12 ảnh banner");
+    errors.push("Tối đa 12 ảnh bìa");
   }
 
   return errors;

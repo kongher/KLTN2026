@@ -39,7 +39,7 @@ export default function CustomerFooter() {
           ) : null}
           {settings.phone ? (
             <p className="mt-3 text-sm">
-              Hotline:{" "}
+              Điện thoại:{" "}
               <a href={phoneHref(settings.phone)} className="text-spa-accent hover:underline">
                 {settings.phone}
               </a>

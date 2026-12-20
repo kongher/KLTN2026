@@ -1,5 +1,3 @@
-export type PaymentType = "FULL" | "DEPOSIT";
-
 export type BookingPaymentStatus =
   | "UNPAID"
   | "PARTIALLY_PAID"
@@ -15,7 +13,6 @@ export type PaymentSummary = {
   remainingAmount: number;
   paymentStatus: BookingPaymentStatus;
   status: string;
-  depositPercent: number;
 };
 
 export type PaymentTransaction = {

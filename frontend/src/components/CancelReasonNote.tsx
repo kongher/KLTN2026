@@ -3,7 +3,7 @@ import type { Booking } from "../types/booking";
 const ROLE_LABEL = {
   CUSTOMER: "Khách hàng",
   STAFF: "Nhân viên",
-  ADMIN: "Admin",
+  ADMIN: "Quản trị viên",
 } as const;
 
 export default function CancelReasonNote({ booking }: { booking: Booking }) {

@@ -47,7 +47,7 @@ export default function HeroBannerCarousel({ slides, intervalMs = 2000 }: HeroBa
         <img
           key={slide.id}
           src={slide.image}
-          alt={slide.alt || "Banner Lumina Spa"}
+          alt={slide.alt || "Ảnh bìa Lumina Spa"}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${
             slideIndex === index ? "opacity-100" : "opacity-0"
           }`}

@@ -26,10 +26,10 @@ async function listAccounts(query = {}) {
   const accountStatus = query.accountStatus || "ALL";
 
   if (!ACCOUNT_TYPES.has(accountType)) {
-    throw new AppError("Invalid accountType", 400);
+    throw new AppError("Loại tài khoản không hợp lệ", 400);
   }
   if (!ACCOUNT_STATUSES.has(accountStatus)) {
-    throw new AppError("Invalid accountStatus", 400);
+    throw new AppError("Trạng thái tài khoản không hợp lệ", 400);
   }
 
   const { page, limit, skip } = parsePagination(query);

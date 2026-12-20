@@ -118,6 +118,7 @@ async function main() {
     method: "POST",
     token: adminToken,
     body: {
+      code: `CAT${stamp}`,
       name: `Test Category ${stamp}`,
       description: "Temporary category for Phase 3 tests",
       status: "ACTIVE",
@@ -162,7 +163,7 @@ async function main() {
   const reusableCategory = await request("/api/categories", {
     method: "POST",
     token: adminToken,
-    body: { name: `Spa Test ${stamp}`, description: "Reusable", status: "ACTIVE" },
+    body: { code: `SPA${stamp}`, name: `Spa Test ${stamp}`, description: "Reusable", status: "ACTIVE" },
   });
   const newCategoryId = reusableCategory.json.data?.id;
 

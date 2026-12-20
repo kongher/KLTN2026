@@ -15,6 +15,17 @@ import {
 import type { ProfileUser } from "../../types/auth";
 import type { EmailChangeRequest } from "../../types/staff";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { formatDateVi, GENDER_LABEL } from "../../utils/statusLabels";
+
+function genderText(value: ProfileUser["gender"]) {
+  if (!value) return "—";
+  return GENDER_LABEL[value] || value;
+}
+
+function dateOfBirthText(value: string | null | undefined) {
+  if (!value) return "—";
+  return formatDateVi(value);
+}
 
 type ViewMode = "view" | "edit" | "password";
 
@@ -25,6 +36,8 @@ export default function Profile() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [avatar, setAvatar] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [gender, setGender] = useState<"" | "MALE" | "FEMALE" | "OTHER">("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -39,6 +52,8 @@ export default function Profile() {
     setName(data.name);
     setPhone(data.phone);
     setAvatar(data.avatar || "");
+    setDateOfBirth(data.dateOfBirth || "");
+    setGender(data.gender || "");
     setUser(data);
   }
 
@@ -94,6 +109,18 @@ export default function Profile() {
     event.preventDefault();
     setError("");
     setMessage("");
+
+    if (profile?.role === "CUSTOMER") {
+      if (!dateOfBirth) {
+        setError("Vui lòng nhập ngày sinh");
+        return;
+      }
+      if (!gender) {
+        setError("Vui lòng chọn giới tính");
+        return;
+      }
+    }
+
     setSaving(true);
 
     try {
@@ -101,6 +128,9 @@ export default function Profile() {
         name,
         phone,
         avatar,
+        ...(profile?.role === "CUSTOMER" && gender
+          ? { dateOfBirth, gender }
+          : {}),
       });
       syncForm(updated);
       setMessage("Đã cập nhật hồ sơ");
@@ -208,13 +238,15 @@ export default function Profile() {
       <section className="mx-auto max-w-xl rounded-2xl border border-black/5 bg-spa-white p-5 shadow-sm sm:p-6">
         <div className="mb-4">
           <h2 className="text-xl font-semibold text-spa-dark">Chỉnh sửa thông tin cá nhân</h2>
-          <p className="text-sm text-spa-muted">Cập nhật họ tên, số điện thoại và avatar.</p>
+          {profile?.role === "CUSTOMER" ? null : (
+            <p className="text-sm text-spa-muted">Cập nhật họ tên, số điện thoại và avatar.</p>
+          )}
         </div>
 
         <div className="flex flex-row items-start gap-4 border-b border-black/5 pb-5 sm:gap-6">
           <div className="shrink-0">
             <ImageUpload
-              label="Avatar"
+              label="Ảnh đại diện"
               hideLabel
               variant="profile"
               value={avatar}
@@ -271,6 +303,35 @@ export default function Profile() {
               onChange={(event) => setPhone(event.target.value)}
             />
           </label>
+          {profile?.role === "CUSTOMER" ? (
+            <>
+              <label className="block text-sm text-spa-dark">
+                Ngày sinh
+                <input
+                  type="date"
+                  className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2"
+                  value={dateOfBirth}
+                  onChange={(event) => setDateOfBirth(event.target.value)}
+                  max={new Date().toISOString().slice(0, 10)}
+                  required
+                />
+              </label>
+              <label className="block text-sm text-spa-dark">
+                Giới tính
+                <select
+                  className="mt-1 w-full rounded-xl border border-black/10 bg-spa-white px-3 py-2"
+                  value={gender}
+                  onChange={(event) => setGender(event.target.value as "" | "MALE" | "FEMALE" | "OTHER")}
+                  required
+                >
+                  <option value="">Chọn giới tính</option>
+                  <option value="MALE">Nam</option>
+                  <option value="FEMALE">Nữ</option>
+                  <option value="OTHER">Khác</option>
+                </select>
+              </label>
+            </>
+          ) : null}
           <div className="flex flex-wrap gap-3 pt-2">
             <button
               type="submit"
@@ -355,6 +416,18 @@ export default function Profile() {
           <dt className="text-spa-muted">Số điện thoại</dt>
           <dd className="mt-0.5 font-medium text-spa-dark">{profile.phone || "—"}</dd>
         </div>
+        {profile.role === "CUSTOMER" ? (
+          <>
+            <div>
+              <dt className="text-spa-muted">Ngày sinh</dt>
+              <dd className="mt-0.5 font-medium text-spa-dark">{dateOfBirthText(profile.dateOfBirth)}</dd>
+            </div>
+            <div>
+              <dt className="text-spa-muted">Giới tính</dt>
+              <dd className="mt-0.5 font-medium text-spa-dark">{genderText(profile.gender)}</dd>
+            </div>
+          </>
+        ) : null}
       </dl>
 
       <div className="mt-6 space-y-3 border-t border-black/5 pt-4">
@@ -378,6 +451,7 @@ export default function Profile() {
           open={emailDialogOpen}
           currentEmail={profile.email}
           mode="owner"
+          initialStep="otp"
           pendingNewEmail={pendingEmail?.newEmail}
           onClose={() => setEmailDialogOpen(false)}
           onRequest={async (nextEmail) => {

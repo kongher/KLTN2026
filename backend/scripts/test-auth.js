@@ -54,6 +54,8 @@ async function main() {
     email: `test.${suffix}@spa.local`,
     phone: `0987${suffix.padStart(6, "0").slice(-6)}`,
     password: "Testpass123",
+    dateOfBirth: "1998-05-20",
+    gender: "FEMALE",
   };
 
   const registered = await request("/api/auth/register", {
@@ -171,6 +173,8 @@ async function main() {
     me.status === 200 &&
     me.json.data?.email === registerBody.email &&
     me.json.data?.role === "CUSTOMER" &&
+    me.json.data?.dateOfBirth === registerBody.dateOfBirth &&
+    me.json.data?.gender === registerBody.gender &&
     me.json.data?.password === undefined
   ) {
     pass("5. GET /me");

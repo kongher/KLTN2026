@@ -148,9 +148,13 @@ export default function StaffBookings() {
     setWeekStart(startOfSpaWeek(iso));
   }
 
-  function shiftWeek(daysToAdd: number) {
-    setWeekStart((current) => addSpaDays(current, daysToAdd));
-    setSelectedDate((current) => addSpaDays(current, daysToAdd));
+  function jumpToWeek(nextWeekStart: string) {
+    const currentToday = spaToday();
+    const weekEnd = addSpaDays(nextWeekStart, 6);
+    setWeekStart(nextWeekStart);
+    setSelectedDate(
+      currentToday >= nextWeekStart && currentToday <= weekEnd ? currentToday : nextWeekStart
+    );
   }
 
   const dayBookings = weekBookings
@@ -227,11 +231,7 @@ export default function StaffBookings() {
   return (
     <section>
       <div className="mb-6">
-        <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Lịch hẹn</p>
         <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Lịch hẹn cá nhân</h2>
-        <p className="mt-2 text-sm text-spa-muted">
-          Xem lịch theo tuần hoặc danh sách. Xác nhận, bắt đầu và hoàn thành dịch vụ vẫn ở danh sách và trang chi tiết.
-        </p>
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -268,13 +268,11 @@ export default function StaffBookings() {
           <WeekNavigator
             weekStart={weekStart}
             selectedDate={selectedDate}
-            onShift={shiftWeek}
+            onJumpWeek={jumpToWeek}
             onToday={goToday}
             onPickDate={pickDate}
           />
-        ) : (
-          <SpaDateOnly selectedDate={selectedDate} onPickDate={pickDate} />
-        )}
+        ) : null}
       </div>
 
       {error ? <p className="mb-3 text-sm text-rose-700">{error}</p> : null}
@@ -506,32 +504,6 @@ export default function StaffBookings() {
         onCancel={() => setPendingComplete(null)}
       />
     </section>
-  );
-}
-
-function SpaDateOnly({
-  selectedDate,
-  onPickDate,
-}: {
-  selectedDate: string;
-  onPickDate: (iso: string) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <p className="text-sm text-spa-muted">Thống kê theo ngày</p>
-      <label className="relative">
-        <span className="pointer-events-none flex min-w-36 items-center rounded-xl border border-[#C9A46C]/40 bg-spa-white px-3 py-2 text-sm text-spa-dark">
-          {formatDateVi(selectedDate)}
-        </span>
-        <input
-          type="date"
-          value={selectedDate}
-          aria-label="Chọn ngày thống kê"
-          onChange={(event) => onPickDate(event.target.value)}
-          className="absolute inset-0 cursor-pointer opacity-0"
-        />
-      </label>
-    </div>
   );
 }
 

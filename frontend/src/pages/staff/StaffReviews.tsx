@@ -37,7 +37,6 @@ export default function StaffReviews() {
         <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Đánh giá</p>
         <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Đánh giá về bạn</h2>
         <p className="mt-2 text-sm text-spa-muted">
-          Chỉ hiển thị đánh giá từ các lịch hẹn do bạn phụ trách.
         </p>
       </div>
 

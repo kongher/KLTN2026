@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import NotificationBell from "../components/NotificationBell";
 import { useAuth } from "../contexts/AuthContext";
 import type { UserRole } from "../types/auth";
@@ -19,6 +19,7 @@ function linksFor(role: UserRole, basePath: string) {
   if (role === "STAFF") {
     items.push({ to: `${basePath}/schedule`, label: "Lịch làm việc" });
     items.push({ to: `${basePath}/bookings`, label: "Lịch hẹn" });
+    items.push({ to: `${basePath}/stats`, label: "Thống kê" });
     items.push({ to: `${basePath}/reviews`, label: "Đánh giá" });
     items.push({ to: `${basePath}/profile`, label: "Hồ sơ của tôi" });
   } else {
@@ -35,6 +36,8 @@ type AppShellProps = {
 export default function AppShell({ role, basePath }: AppShellProps) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const greetingOnPage = role === "STAFF" && location.pathname === "/staff/dashboard";
 
   async function handleLogout() {
     await logout();
@@ -77,7 +80,7 @@ export default function AppShell({ role, basePath }: AppShellProps) {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8">
-        <p className="mb-6 text-sm text-spa-muted">Xin chào, {user?.name}</p>
+        {greetingOnPage ? null : <p className="mb-6 text-sm text-spa-muted">Xin chào, {user?.name}</p>}
         <Outlet />
       </main>
     </div>

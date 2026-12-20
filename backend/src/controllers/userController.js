@@ -5,12 +5,12 @@ const emailChangeService = require("../services/emailChangeService");
 
 const updateProfile = asyncHandler(async (req, res) => {
   const data = await userService.updateProfile(req.user.userId, req.body);
-  return success(res, "Profile updated", data);
+  return success(res, "Đã cập nhật hồ sơ", data);
 });
 
 const getMyEmailChange = asyncHandler(async (req, res) => {
   const data = await emailChangeService.getPendingEmailChange(req.user.userId);
-  return success(res, "Email change status", data);
+  return success(res, "Đã tải trạng thái đổi email", data);
 });
 
 const requestMyEmailChange = asyncHandler(async (req, res) => {

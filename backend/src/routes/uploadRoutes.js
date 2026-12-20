@@ -10,16 +10,16 @@ function handleMulter(req, res, next) {
   upload.single("image")(req, res, (err) => {
     if (!err) {
       if (!req.file) {
-        return next(new AppError("Image file is required", 400));
+        return next(new AppError("Vui lòng chọn ảnh", 400));
       }
       return next();
     }
 
     if (err instanceof AppError) return next(err);
     if (err.code === "LIMIT_FILE_SIZE") {
-      return next(new AppError("Image must be 5MB or smaller", 400));
+      return next(new AppError("Ảnh phải nhỏ hơn hoặc bằng 5MB", 400));
     }
-    return next(new AppError(err.message || "Invalid upload", 400));
+    return next(new AppError("Tệp tải lên không hợp lệ", 400));
   });
 }
 

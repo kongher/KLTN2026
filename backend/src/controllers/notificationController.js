@@ -4,17 +4,17 @@ const emailNotificationService = require("../services/emailNotificationService")
 
 const create = asyncHandler(async (req, res) => {
   const data = await emailNotificationService.createAndSend(req.user.userId, req.body);
-  return success(res, "Notification sent", data, 201);
+  return success(res, "Đã gửi thông báo", data, 201);
 });
 
 const list = asyncHandler(async (req, res) => {
   const { items, pagination } = await emailNotificationService.listNotifications(req.query);
-  return success(res, "Notifications fetched", items, 200, { pagination });
+  return success(res, "Đã tải danh sách thông báo", items, 200, { pagination });
 });
 
 const getById = asyncHandler(async (req, res) => {
   const data = await emailNotificationService.getNotificationById(req.params.id);
-  return success(res, "Notification fetched", data);
+  return success(res, "Đã tải thông báo", data);
 });
 
 const listRecipients = asyncHandler(async (req, res) => {
@@ -22,17 +22,17 @@ const listRecipients = asyncHandler(async (req, res) => {
     req.params.id,
     req.query
   );
-  return success(res, "Recipients fetched", items, 200, { pagination });
+  return success(res, "Đã tải danh sách người nhận", items, 200, { pagination });
 });
 
 const retry = asyncHandler(async (req, res) => {
   const data = await emailNotificationService.retryFailed(req.params.id);
-  return success(res, "Retry completed", data);
+  return success(res, "Đã gửi lại", data);
 });
 
 const searchRecipients = asyncHandler(async (req, res) => {
   const data = await emailNotificationService.searchRecipientUsers(req.query);
-  return success(res, "Users fetched", data);
+  return success(res, "Đã tải danh sách người dùng", data);
 });
 
 module.exports = {

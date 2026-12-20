@@ -83,18 +83,24 @@ const ACCOUNT_ROLES = new Set(["STAFF", "ADMIN"]);
 function statusFilter(statusQuery) {
   if (!statusQuery || statusQuery === "ALL") return undefined;
   if (statusQuery === "ACTIVE" || statusQuery === "INACTIVE") return statusQuery;
-  throw new AppError("Invalid status", 400);
+  throw new AppError("Trạng thái không hợp lệ", 400);
 }
 
 function accountStatusFilter(statusQuery) {
   if (!statusQuery || statusQuery === "ALL") return undefined;
   if (ACCOUNT_STATUSES.has(statusQuery)) return statusQuery;
-  throw new AppError("Invalid accountStatus", 400);
+  throw new AppError("Trạng thái tài khoản không hợp lệ", 400);
 }
+
+const SELF_ACCOUNT_MESSAGE = {
+  delete: "Bạn không thể xóa tài khoản của chính mình.",
+  "change the role of": "Bạn không thể đổi vai trò tài khoản của chính mình.",
+  "change the status of": "Bạn không thể đổi trạng thái tài khoản của chính mình.",
+};
 
 function assertNotSelf(staff, actorUserId, action) {
   if (actorUserId && staff.userId === actorUserId) {
-    throw new AppError(`You cannot ${action} your own account`, 400);
+    throw new AppError(SELF_ACCOUNT_MESSAGE[action] || "Bạn không thể thực hiện thao tác này với tài khoản của chính mình.", 400);
   }
 }
 
@@ -105,7 +111,7 @@ async function findStaffOrThrow(id) {
   });
 
   if (!staff) {
-    throw new AppError("Staff not found", 404);
+    throw new AppError("Không tìm thấy nhân viên", 404);
   }
 
   return staff;
@@ -118,7 +124,7 @@ async function findStaffByUserIdOrThrow(userId) {
   });
 
   if (!staff) {
-    throw new AppError("Staff profile not found", 404);
+    throw new AppError("Không tìm thấy hồ sơ nhân viên", 404);
   }
 
   return staff;
@@ -133,7 +139,7 @@ async function assertUniqueContact({ email, phone, excludeUserId }) {
       },
     });
     if (existingEmail) {
-      throw new AppError("Email already exists", 409);
+      throw new AppError("Email đã được sử dụng", 409);
     }
   }
 
@@ -145,7 +151,7 @@ async function assertUniqueContact({ email, phone, excludeUserId }) {
       },
     });
     if (existingPhone) {
-      throw new AppError("Phone already exists", 409);
+      throw new AppError("Số điện thoại đã được sử dụng", 409);
     }
   }
 }
@@ -251,7 +257,7 @@ async function createStaff(payload, actor) {
 
   const staffRole = await prisma.role.findUnique({ where: { name: "STAFF" } });
   if (!staffRole) {
-    throw new AppError("Staff role is not configured", 500);
+    throw new AppError("Chưa cấu hình vai trò nhân viên", 500);
   }
 
   const hashed = await hashPassword(payload.password);
@@ -326,11 +332,11 @@ async function updateStaff(id, payload, { actorUserId } = {}) {
   }
   if (payload.role !== undefined) {
     if (!ACCOUNT_ROLES.has(payload.role)) {
-      throw new AppError("Role must be STAFF or ADMIN", 400);
+      throw new AppError("Vai trò phải là nhân viên hoặc quản trị viên", 400);
     }
     const nextRole = await prisma.role.findUnique({ where: { name: payload.role } });
     if (!nextRole) {
-      throw new AppError("Role is not configured", 500);
+      throw new AppError("Chưa cấu hình vai trò", 500);
     }
     userData.roleId = nextRole.id;
   }
@@ -461,7 +467,7 @@ async function deleteStaff(id, { actorUserId } = {}) {
   });
 
   if (!staff) {
-    throw new AppError("Staff not found", 404);
+    throw new AppError("Không tìm thấy nhân viên", 404);
   }
 
   assertNotSelf(staff, actorUserId, "delete");
@@ -523,7 +529,7 @@ async function assignStaffServices(id, serviceIds, actor) {
 
     if (services.length !== uniqueIds.length) {
       throw new AppError(
-        "One or more services do not exist or are not available for assignment",
+        "Một hoặc nhiều dịch vụ không tồn tại hoặc chưa được phép phân công",
         400
       );
     }

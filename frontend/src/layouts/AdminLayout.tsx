@@ -11,7 +11,7 @@ type NavGroup = {
   items: NavItem[];
 };
 
-const dashboardItem: NavItem = { to: "/admin/dashboard", label: "Dashboard", end: true };
+const dashboardItem: NavItem = { to: "/admin/dashboard", label: "Tổng quan", end: true };
 const bookingItem: NavItem = { to: "/admin/bookings", label: "Quản lý Lịch hẹn" };
 const paymentsItem: NavItem = { to: "/admin/payments", label: "Thanh toán" };
 const activityItem: NavItem = { to: "/admin/activity", label: "Lịch sử hoạt động" };
@@ -23,7 +23,7 @@ const navGroups: NavGroup[] = [
     items: [
       { to: "/admin/settings/contact", label: "Thông tin liên hệ" },
       { to: "/admin/settings/about", label: "Về chúng tôi" },
-      { to: "/admin/settings/banner", label: "Banner" },
+      { to: "/admin/settings/banner", label: "Ảnh bìa" },
     ],
   },
   {
@@ -109,7 +109,7 @@ export default function AdminLayout() {
         <div className="mb-8 flex items-center justify-between">
           <div>
             <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Lumina Spa</p>
-            <h1 className="mt-1 text-xl font-semibold">Admin</h1>
+            <h1 className="mt-1 text-xl font-semibold">Quản trị</h1>
           </div>
           <button type="button" className="lg:hidden" onClick={() => setMenuOpen(false)}>
             Đóng

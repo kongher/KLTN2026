@@ -7,7 +7,7 @@ const list = asyncHandler(async (req, res) => {
     role: req.user.role,
     userId: req.user.userId,
   });
-  return success(res, "Bookings fetched", items, 200, { pagination });
+  return success(res, "Đã tải danh sách lịch hẹn", items, 200, { pagination });
 });
 
 const getById = asyncHandler(async (req, res) => {
@@ -15,17 +15,17 @@ const getById = asyncHandler(async (req, res) => {
     role: req.user.role,
     userId: req.user.userId,
   });
-  return success(res, "Booking fetched", data);
+  return success(res, "Đã tải lịch hẹn", data);
 });
 
 const create = asyncHandler(async (req, res) => {
   const data = await bookingService.createBooking(req.user.userId, req.body);
-  return success(res, "Booking created", data, 201);
+  return success(res, "Đã tạo lịch hẹn", data, 201);
 });
 
 const cancel = asyncHandler(async (req, res) => {
   const data = await bookingService.cancelBooking(req.params.id, req.user.userId, req.body || {});
-  return success(res, "Booking cancelled", data);
+  return success(res, "Đã hủy lịch hẹn", data);
 });
 
 const availableStaff = asyncHandler(async (req, res) => {
@@ -34,12 +34,12 @@ const availableStaff = asyncHandler(async (req, res) => {
   const payload = canSeeContact
     ? data
     : data.map(({ email, phone, ...staff }) => staff);
-  return success(res, "Available staff fetched", payload);
+  return success(res, "Đã tải danh sách nhân viên", payload);
 });
 
 const availableSlots = asyncHandler(async (req, res) => {
   const data = await bookingService.getAvailableSlots(req.query);
-  return success(res, "Available slots fetched", data);
+  return success(res, "Đã tải khung giờ trống", data);
 });
 
 module.exports = {

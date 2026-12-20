@@ -33,11 +33,10 @@ import ServiceDetail from "../pages/customer/ServiceDetail";
 import BookingWizard from "../pages/customer/BookingWizard";
 import MyBookings from "../pages/customer/MyBookings";
 import BookingDetail from "../pages/customer/BookingDetail";
-import BookingPayment from "../pages/customer/BookingPayment";
-import VnpayReturn from "../pages/payment/VnpayReturn";
 import AdminPayments from "../pages/admin/AdminPayments";
 import AdminActivity from "../pages/admin/AdminActivity";
 import StaffDashboard from "../pages/staff/StaffDashboard";
+import StaffMyStats from "../components/staff/StaffMyStats";
 import StaffFirstPasswordChange from "../pages/staff/StaffFirstPasswordChange";
 import StaffProfile from "../pages/staff/StaffProfile";
 import StaffBookings from "../pages/staff/StaffBookings";
@@ -123,17 +122,6 @@ export default function AppRoutes() {
         }
       />
       <Route
-        path="/payment/vnpay-return"
-        element={
-          <ProtectedRoute>
-            <RoleProtectedRoute roles={["CUSTOMER"]}>
-              <VnpayReturn />
-            </RoleProtectedRoute>
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
         path="/register"
         element={
           <PublicRoute>
@@ -175,7 +163,6 @@ export default function AppRoutes() {
         <Route path="bookings" element={<MyBookings />} />
         <Route path="bookings/new" element={<BookingWizard />} />
         <Route path="bookings/:id" element={<BookingDetail />} />
-        <Route path="bookings/:id/pay" element={<BookingPayment />} />
         <Route path="coupons" element={<CustomerMyCoupons />} />
         <Route path="inbox" element={<CustomerInbox />} />
         <Route path="inbox/:id" element={<InboxDetailRoute />} />
@@ -207,6 +194,7 @@ export default function AppRoutes() {
         }
       >
         <Route path="dashboard" element={<StaffDashboard />} />
+        <Route path="stats" element={<StaffMyStats />} />
         <Route path="schedule" element={<MySchedule />} />
         <Route path="bookings" element={<StaffBookings />} />
         <Route path="bookings/:id" element={<StaffBookingDetail />} />

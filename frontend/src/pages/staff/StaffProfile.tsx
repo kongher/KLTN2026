@@ -177,7 +177,7 @@ export default function StaffProfile() {
         </div>
 
         <ImageUpload
-          label="Avatar"
+          label="Ảnh đại diện"
           value={avatar}
           onChange={setAvatar}
           folder="spa-management/avatars"
@@ -424,6 +424,7 @@ export default function StaffProfile() {
         open={emailDialogOpen}
         currentEmail={profile.email}
         mode="owner"
+        initialStep="otp"
         pendingNewEmail={pendingEmail?.newEmail}
         onClose={() => setEmailDialogOpen(false)}
         onRequest={async (nextEmail) => {

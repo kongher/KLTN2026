@@ -2,9 +2,26 @@ const prisma = require("../config/prisma");
 const AppError = require("../utils/appError");
 const activityLog = require("./activityLogService");
 
+const CODE_PATTERN = /^[A-Za-z0-9_-]{2,50}$/;
+
+function normalizeCategoryCode(code) {
+  if (code === undefined || code === null || String(code).trim() === "") {
+    throw new AppError("Vui lòng nhập mã danh mục", 400);
+  }
+  const trimmed = String(code).trim();
+  if (!CODE_PATTERN.test(trimmed)) {
+    throw new AppError(
+      "Mã danh mục gồm 2–50 ký tự: chữ, số, dấu gạch dưới hoặc gạch ngang",
+      400
+    );
+  }
+  return trimmed.toUpperCase();
+}
+
 function serializeCategory(category) {
   return {
     id: category.id,
+    code: category.code,
     name: category.name,
     description: category.description,
     status: category.status,
@@ -18,7 +35,7 @@ function statusFilter(role, statusQuery) {
   if (role === "ADMIN") {
     if (!statusQuery || statusQuery === "ALL") return undefined;
     if (statusQuery === "ACTIVE" || statusQuery === "INACTIVE") return statusQuery;
-    throw new AppError("Invalid status", 400);
+    throw new AppError("Trạng thái không hợp lệ", 400);
   }
   return "ACTIVE";
 }
@@ -48,35 +65,58 @@ async function getCategoryById(id, role) {
   });
 
   if (!category) {
-    throw new AppError("Category not found", 404);
+    throw new AppError("Không tìm thấy danh mục", 404);
   }
 
   if (role !== "ADMIN" && category.status !== "ACTIVE") {
-    throw new AppError("Category not found", 404);
+    throw new AppError("Không tìm thấy danh mục", 404);
   }
 
   return serializeCategory(category);
 }
 
-async function createCategory({ name, description, status }, actor) {
-  const existing = await prisma.serviceCategory.findUnique({
+async function createCategory({ code, name, description, status }, actor) {
+  const normalizedCode = normalizeCategoryCode(code);
+  const existingName = await prisma.serviceCategory.findUnique({
     where: { name: name.trim() },
   });
 
-  if (existing) {
-    throw new AppError("Category name already exists", 409);
+  if (existingName) {
+    throw new AppError("Tên danh mục đã tồn tại", 409);
   }
 
-  const category = await prisma.serviceCategory.create({
-    data: {
-      name: name.trim(),
-      description: description?.trim() || null,
-      status: status || "ACTIVE",
-    },
-    include: {
-      _count: { select: { services: true } },
-    },
+  const existingCode = await prisma.serviceCategory.findUnique({
+    where: { code: normalizedCode },
   });
+  if (existingCode) {
+    throw new AppError("Mã danh mục đã tồn tại, vui lòng nhập mã khác", 409);
+  }
+
+  let category;
+  try {
+    category = await prisma.serviceCategory.create({
+      data: {
+        code: normalizedCode,
+        name: name.trim(),
+        description: description?.trim() || null,
+        status: status || "ACTIVE",
+      },
+      include: {
+        _count: { select: { services: true } },
+      },
+    });
+  } catch (err) {
+    if (err?.code === "P2002") {
+      const fields = err.meta?.target || [];
+      if (fields.includes("code")) {
+        throw new AppError("Mã danh mục đã tồn tại, vui lòng nhập mã khác", 409);
+      }
+      if (fields.includes("name")) {
+        throw new AppError("Tên danh mục đã tồn tại", 409);
+      }
+    }
+    throw err;
+  }
 
   const saved = serializeCategory(category);
   await activityLog.record({
@@ -87,7 +127,7 @@ async function createCategory({ name, description, status }, actor) {
     targetId: saved.id,
     targetLabel: saved.name,
     summary: `Thêm danh mục ${saved.name}`,
-    afterData: { name: saved.name, status: saved.status },
+    afterData: { code: saved.code, name: saved.name, status: saved.status },
   });
   return saved;
 }
@@ -95,7 +135,7 @@ async function createCategory({ name, description, status }, actor) {
 async function updateCategory(id, payload, actor) {
   const category = await prisma.serviceCategory.findUnique({ where: { id } });
   if (!category) {
-    throw new AppError("Category not found", 404);
+    throw new AppError("Không tìm thấy danh mục", 404);
   }
 
   if (payload.name && payload.name.trim() !== category.name) {
@@ -103,7 +143,7 @@ async function updateCategory(id, payload, actor) {
       where: { name: payload.name.trim() },
     });
     if (existing) {
-      throw new AppError("Category name already exists", 409);
+      throw new AppError("Tên danh mục đã tồn tại", 409);
     }
   }
 
@@ -144,12 +184,12 @@ async function deleteCategory(id, actor) {
   });
 
   if (!category) {
-    throw new AppError("Category not found", 404);
+    throw new AppError("Không tìm thấy danh mục", 404);
   }
 
   if (category._count.services > 0) {
     throw new AppError(
-      "Category is in use and cannot be deleted. Set status to INACTIVE instead.",
+      "Danh mục còn dịch vụ liên kết nên không thể xóa. Hãy chuyển sang ngưng hoạt động.",
       409
     );
   }

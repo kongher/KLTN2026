@@ -18,49 +18,49 @@ function validateServiceBody(body, { partial = false } = {}) {
   if (!partial || code !== undefined) {
     if (!partial) {
       if (!isNonEmptyString(code) || !CODE_PATTERN.test(String(code).trim())) {
-        errors.push("Service code is required (2-50 chars: letters, numbers, _, -)");
+        errors.push("Mã dịch vụ gồm 2–50 ký tự: chữ, số, dấu gạch dưới hoặc gạch ngang");
       }
     } else if (code !== undefined) {
       if (!isNonEmptyString(code) || !CODE_PATTERN.test(String(code).trim())) {
-        errors.push("Invalid service code");
+        errors.push("Mã dịch vụ không hợp lệ");
       }
     }
   }
 
   if (!partial || name !== undefined) {
     if (!isNonEmptyString(name) || name.trim().length < 2) {
-      errors.push("Service name is required");
+      errors.push("Vui lòng nhập tên dịch vụ");
     }
   }
 
   if (!optionalString(description, 5000)) {
-    errors.push("Description is too long");
+    errors.push("Mô tả quá dài");
   }
 
   if (!partial || price !== undefined) {
     if (!isNonNegativeNumber(price)) {
-      errors.push("Price must be greater than or equal to 0");
+      errors.push("Giá phải lớn hơn hoặc bằng 0");
     }
   }
 
   if (!partial || duration !== undefined) {
     if (!isPositiveInteger(Number(duration))) {
-      errors.push("Duration must be greater than 0");
+      errors.push("Thời lượng phải lớn hơn 0");
     }
   }
 
   if (!partial || categoryId !== undefined) {
     if (!isUuid(categoryId)) {
-      errors.push("Invalid categoryId");
+      errors.push("Mã danh mục không hợp lệ");
     }
   }
 
   if (!optionalString(image, 500)) {
-    errors.push("Image URL is too long");
+    errors.push("Đường dẫn ảnh quá dài");
   }
 
   if (status !== undefined && !STATUSES.has(status)) {
-    errors.push("Status must be ACTIVE or INACTIVE");
+    errors.push("Trạng thái phải là đang hoạt động hoặc ngưng hoạt động");
   }
 
   return errors;
@@ -71,7 +71,7 @@ const create = validate((req) => validateServiceBody(req.body, { partial: false 
 const update = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid service id");
+    errors.push("Mã dịch vụ không hợp lệ");
   }
   errors.push(...validateServiceBody(req.body, { partial: true }));
   const { code, name, description, price, duration, categoryId, image, status } = req.body || {};
@@ -85,14 +85,14 @@ const update = validate((req) => {
     image === undefined &&
     status === undefined
   ) {
-    errors.push("At least one field is required");
+    errors.push("Vui lòng nhập ít nhất một thông tin");
   }
   return errors;
 });
 
 const idParam = validate((req) => {
   if (!isUuid(req.params.id)) {
-    return ["Invalid service id"];
+    return ["Mã dịch vụ không hợp lệ"];
   }
   return [];
 });
@@ -100,10 +100,10 @@ const idParam = validate((req) => {
 const status = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid service id");
+    errors.push("Mã dịch vụ không hợp lệ");
   }
   if (!STATUSES.has(req.body?.status)) {
-    errors.push("Status must be ACTIVE or INACTIVE");
+    errors.push("Trạng thái phải là đang hoạt động hoặc ngưng hoạt động");
   }
   return errors;
 });

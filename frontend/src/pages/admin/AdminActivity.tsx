@@ -20,10 +20,17 @@ import type { SpaService } from "../../types/service";
 import { formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import {
+  ACCOUNT_STATUS_LABEL,
   BOOKING_PAYMENT_STATUS_LABEL,
   BOOKING_STATUS_LABEL,
+  CATALOG_STATUS_LABEL,
+  GENDER_LABEL,
   PAYMENT_METHOD_LABEL,
+  PAYMENT_TX_STATUS_LABEL,
+  REVIEW_STATUS_LABEL,
+  ROLE_LABEL,
   SCHEDULE_STATUS_LABEL,
+  STAFF_STATUS_LABEL,
   formatDateWithWeekday,
 } from "../../utils/statusLabels";
 
@@ -141,6 +148,24 @@ function formatSnapshot(data: Record<string, unknown> | null) {
     if (key === "status" && typeof value === "string" && value in BOOKING_STATUS_LABEL) {
       text = BOOKING_STATUS_LABEL[value as BookingStatus];
     }
+    if (key === "status" && typeof value === "string" && value in CATALOG_STATUS_LABEL) {
+      const staffRecord = "accountStatus" in data || "specialization" in data || "role" in data;
+      text = staffRecord
+        ? STAFF_STATUS_LABEL[value as keyof typeof STAFF_STATUS_LABEL] || CATALOG_STATUS_LABEL[value]
+        : CATALOG_STATUS_LABEL[value];
+    }
+    if (key === "status" && typeof value === "string" && value in REVIEW_STATUS_LABEL) {
+      text = REVIEW_STATUS_LABEL[value];
+    }
+    if (key === "accountStatus" && typeof value === "string" && value in ACCOUNT_STATUS_LABEL) {
+      text = ACCOUNT_STATUS_LABEL[value as keyof typeof ACCOUNT_STATUS_LABEL];
+    }
+    if (key === "role" && typeof value === "string") {
+      text = value === "CUSTOMER" ? "Khách hàng" : ROLE_LABEL[value as keyof typeof ROLE_LABEL] || value;
+    }
+    if (key === "gender" && typeof value === "string") {
+      text = GENDER_LABEL[value] || value;
+    }
     if (key === "date" && typeof value === "string") text = formatDateWithWeekday(value);
     if ((key === "price" || key === "amount" || key === "paidAmount" || key === "remainingAmount" || key === "value") && typeof value === "number") {
       text = formatPrice(value);
@@ -205,7 +230,6 @@ export default function AdminActivity() {
   const [search, setSearch] = useState("");
   const [staffId, setStaffId] = useState("");
   const [serviceId, setServiceId] = useState("");
-  const [paymentStatus, setPaymentStatus] = useState("ALL");
   const [bookingStatus, setBookingStatus] = useState("ALL");
   const [group, setGroup] = useState("ALL");
   const [action, setAction] = useState("ALL");
@@ -261,7 +285,6 @@ export default function AdminActivity() {
             search: search || undefined,
             staffId: staffId || undefined,
             serviceId: serviceId || undefined,
-            paymentStatus,
             status: bookingStatus,
           });
           if (!cancelled) {
@@ -313,7 +336,7 @@ export default function AdminActivity() {
     return () => {
       cancelled = true;
     };
-  }, [tab, page, from, to, search, staffId, serviceId, paymentStatus, bookingStatus, group, action]);
+  }, [tab, page, from, to, search, staffId, serviceId, bookingStatus, group, action]);
 
   function changeTab(next: Tab) {
     setTab(next);
@@ -327,12 +350,12 @@ export default function AdminActivity() {
 
   const hint =
     tab === "services"
-      ? "Toàn bộ lịch đặt dịch vụ. Trạng thái lịch và thanh toán được theo dõi riêng. Bấm mã lịch hoặc Xem để mở chi tiết."
+      ? ""
       : tab === "schedules"
-        ? "Chỉ ghi thay đổi lịch làm việc của nhân viên. Lịch đặt của khách không nằm ở mục này."
+        ? ""
         : tab === "customers"
-          ? "Tài khoản, hồ sơ và tóm tắt sử dụng dịch vụ. Chi tiết thanh toán nằm ở lịch sử dịch vụ."
-          : "Thao tác quản lý nhân viên, dịch vụ, khuyến mãi, tài khoản nhân sự và cài đặt. Hồ sơ khách nằm ở lịch sử khách hàng để không ghi trùng.";
+          ? ""
+          : "";
 
   return (
     <section>
@@ -375,12 +398,6 @@ export default function AdminActivity() {
             <select value={bookingStatus} onChange={(event) => { setBookingStatus(event.target.value); setPage(1); }} className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm">
               <option value="ALL">Mọi trạng thái lịch</option>
               {Object.entries(BOOKING_STATUS_LABEL).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-            <select value={paymentStatus} onChange={(event) => { setPaymentStatus(event.target.value); setPage(1); }} className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm">
-              <option value="ALL">Mọi thanh toán</option>
-              {Object.entries(BOOKING_PAYMENT_STATUS_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>
@@ -499,7 +516,6 @@ function ServiceTable({ rows, onOpen }: { rows: ServiceHistoryItem[]; onOpen: (i
             <th className="px-4 py-3">Dịch vụ</th>
             <th className="px-4 py-3">Ngày giờ</th>
             <th className="px-4 py-3">Giá</th>
-            <th className="px-4 py-3">Thanh toán</th>
             <th className="px-4 py-3">Trạng thái</th>
             <th className="px-4 py-3">Đánh giá</th>
             <th className="px-4 py-3"></th>
@@ -522,11 +538,6 @@ function ServiceTable({ rows, onOpen }: { rows: ServiceHistoryItem[]; onOpen: (i
                 <span className="block text-xs text-spa-muted">{row.startTime} - {row.endTime}</span>
               </td>
               <td className="px-4 py-3">{formatPrice(row.totalPrice)}</td>
-              <td className="px-4 py-3">
-                <span className={`rounded-full px-3 py-1 text-xs ${paymentClass(row.paymentStatus)}`}>
-                  {BOOKING_PAYMENT_STATUS_LABEL[row.paymentStatus]}
-                </span>
-              </td>
               <td className="px-4 py-3">
                 <span className={`rounded-full px-3 py-1 text-xs ${statusClass(row.status)}`}>
                   {BOOKING_STATUS_LABEL[row.status]}
@@ -743,7 +754,7 @@ function ServiceDialog({
               </div>
               <div>
                 <dt className="text-spa-muted">Thanh toán</dt>
-                <dd>{detail.paymentMethod ? PAYMENT_METHOD_LABEL[detail.paymentMethod] || detail.paymentMethod : "Chưa chọn"}</dd>
+                <dd>{BOOKING_PAYMENT_STATUS_LABEL[detail.paymentStatus]}</dd>
               </div>
               <div><dt className="text-spa-muted">Giá gốc</dt><dd>{formatPrice(detail.originalPrice)}</dd></div>
               <div><dt className="text-spa-muted">Giảm giá</dt><dd>{formatPrice(detail.discount)}</dd></div>
@@ -767,7 +778,7 @@ function ServiceDialog({
                 <ul className="mt-2 space-y-2">
                   {detail.payments.map((payment) => (
                     <li key={payment.id} className="rounded-xl bg-spa-bg px-3 py-2">
-                      {formatPrice(payment.amount)} · {PAYMENT_METHOD_LABEL[payment.method] || payment.method} · {payment.status === "SUCCESS" ? "Thành công" : payment.status}
+                      {formatPrice(payment.amount)} · {PAYMENT_METHOD_LABEL[payment.method] || payment.method} · {PAYMENT_TX_STATUS_LABEL[payment.status] || payment.status}
                       <span className="block text-xs text-spa-muted">{payment.recordedBy || "Hệ thống"} · {formatWhen(payment.createdAt)}</span>
                     </li>
                   ))}

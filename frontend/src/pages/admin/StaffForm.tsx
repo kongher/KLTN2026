@@ -20,7 +20,16 @@ export default function StaffForm() {
   const [avatar, setAvatar] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+
+  useEffect(() => {
+    if (!saved || !id) return;
+    const timer = window.setTimeout(() => {
+      navigate(`/admin/staff/${id}`);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [saved, id, navigate]);
 
   useEffect(() => {
     if (!id) return;
@@ -52,7 +61,8 @@ export default function StaffForm() {
           gender,
           avatar,
         });
-        navigate(`/admin/staff/${id}`);
+        setSaved(true);
+        return;
       } else {
         await createStaff({
           name,
@@ -153,8 +163,6 @@ export default function StaffForm() {
                 placeholder="4–72 ký tự — nhân viên đổi ở lần đăng nhập đầu"
               />
               <p className="mt-1 text-xs text-spa-muted">
-                Gửi mật khẩu tạm cho nhân viên. Lần đăng nhập đầu họ phải đặt mật khẩu mới (tối thiểu
-                8 ký tự, có chữ và số).
               </p>
             </div>
           </>
@@ -202,7 +210,7 @@ export default function StaffForm() {
           />
         </label>
         <ImageUpload
-          label="Avatar"
+          label="Ảnh đại diện"
           value={avatar}
           onChange={setAvatar}
           folder="spa-management/avatars"
@@ -210,7 +218,7 @@ export default function StaffForm() {
         <div className="flex gap-3 pt-2">
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || saved}
             className="rounded-full bg-spa-primary px-5 py-2.5 text-white hover:bg-spa-dark disabled:opacity-60"
           >
             {saving ? "Đang lưu..." : "Lưu"}
@@ -230,6 +238,20 @@ export default function StaffForm() {
             await requestStaffEmailChange(id!, nextEmail);
           }}
         />
+      ) : null}
+      {saved ? (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="staff-save-success-title"
+            className="w-full max-w-sm rounded-2xl bg-white px-6 py-7 text-center shadow-lg"
+          >
+            <p id="staff-save-success-title" className="text-base font-medium text-stone-900">
+              Bạn đã sửa thông tin nhân viên thành công.
+            </p>
+          </div>
+        </div>
       ) : null}
     </section>
   );

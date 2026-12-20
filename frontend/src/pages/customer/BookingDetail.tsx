@@ -104,12 +104,6 @@ export default function BookingDetail() {
           </p>
         </div>
 
-        {booking.status === "PENDING_PAYMENT" ? (
-          <p className="mt-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
-            Vui lòng thanh toán để hoàn tất đặt lịch. Lịch chỉ được xử lý sau khi thanh toán thành
-            công.
-          </p>
-        ) : null}
         {booking.status === "PENDING" ? (
           <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
             Lịch hẹn đang chờ nhân viên xác nhận. Bạn có thể hủy trước khi được xác nhận.
@@ -199,16 +193,7 @@ export default function BookingDetail() {
         ) : null}
 
         <div className="mt-8 flex flex-wrap gap-3">
-          {booking.status === "PENDING_PAYMENT" ? (
-            <button
-              type="button"
-              onClick={() => navigate(`/customer/bookings/${booking.id}/pay`)}
-              className="rounded-full bg-spa-primary px-5 py-2.5 text-white"
-            >
-              Thanh toán ngay
-            </button>
-          ) : null}
-          {booking.status === "PENDING" || booking.status === "PENDING_PAYMENT" ? (
+          {booking.status === "PENDING" ? (
             <button
               type="button"
               onClick={() => setConfirmCancel(true)}

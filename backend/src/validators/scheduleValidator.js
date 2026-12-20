@@ -26,25 +26,25 @@ function validateScheduleBody(body, { partial = false } = {}) {
 
   if (!partial || staffId !== undefined) {
     if (!isUuid(staffId)) {
-      errors.push("Invalid staffId");
+      errors.push("Mã nhân viên không hợp lệ");
     }
   }
 
   if (!partial || date !== undefined) {
     if (!isValidDate(date)) {
-      errors.push("date must be YYYY-MM-DD");
+      errors.push("Ngày phải theo dạng năm-tháng-ngày");
     }
   }
 
   if (!partial || startTime !== undefined) {
     if (!isValidTime(startTime)) {
-      errors.push("startTime must be HH:mm or HH:mm:ss");
+      errors.push("Giờ bắt đầu không hợp lệ");
     }
   }
 
   if (!partial || endTime !== undefined) {
     if (!isValidTime(endTime)) {
-      errors.push("endTime must be HH:mm or HH:mm:ss");
+      errors.push("Giờ kết thúc không hợp lệ");
     }
   }
 
@@ -53,11 +53,11 @@ function validateScheduleBody(body, { partial = false } = {}) {
     isValidTime(endTime) &&
     toMinutes(startTime) >= toMinutes(endTime)
   ) {
-    errors.push("startTime must be before endTime");
+    errors.push("Giờ bắt đầu phải trước giờ kết thúc");
   }
 
   if (status !== undefined && !SCHEDULE_STATUSES.has(status)) {
-    errors.push("Status must be AVAILABLE, UNAVAILABLE, or OFF");
+    errors.push("Trạng thái ca phải là sẵn sàng, tạm ngưng hoặc nghỉ");
   }
 
   return errors;
@@ -69,16 +69,16 @@ const repeat = validate((req) => {
   const errors = [];
   const { staffId, startTime, endTime, status, from, to, weekdays } = req.body || {};
 
-  if (!isUuid(staffId)) errors.push("Invalid staffId");
-  if (!isValidTime(startTime)) errors.push("startTime must be HH:mm or HH:mm:ss");
-  if (!isValidTime(endTime)) errors.push("endTime must be HH:mm or HH:mm:ss");
+  if (!isUuid(staffId)) errors.push("Mã nhân viên không hợp lệ");
+  if (!isValidTime(startTime)) errors.push("Giờ bắt đầu không hợp lệ");
+  if (!isValidTime(endTime)) errors.push("Giờ kết thúc không hợp lệ");
   if (isValidTime(startTime) && isValidTime(endTime) && toMinutes(startTime) >= toMinutes(endTime)) {
-    errors.push("startTime must be before endTime");
+    errors.push("Giờ bắt đầu phải trước giờ kết thúc");
   }
-  if (!isValidDate(from)) errors.push("from must be YYYY-MM-DD");
-  if (!isValidDate(to)) errors.push("to must be YYYY-MM-DD");
+  if (!isValidDate(from)) errors.push("Ngày bắt đầu phải theo dạng năm-tháng-ngày");
+  if (!isValidDate(to)) errors.push("Ngày kết thúc phải theo dạng năm-tháng-ngày");
   if (status !== undefined && !SCHEDULE_STATUSES.has(status)) {
-    errors.push("Status must be AVAILABLE, UNAVAILABLE, or OFF");
+    errors.push("Trạng thái ca phải là sẵn sàng, tạm ngưng hoặc nghỉ");
   }
   if (!Array.isArray(weekdays) || weekdays.length === 0) {
     errors.push("Hãy chọn ít nhất một thứ trong tuần.");
@@ -92,7 +92,7 @@ const repeat = validate((req) => {
 const update = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid schedule id");
+    errors.push("Mã lịch làm việc không hợp lệ");
   }
 
   errors.push(...validateScheduleBody(req.body, { partial: true }));
@@ -105,7 +105,7 @@ const update = validate((req) => {
     endTime === undefined &&
     status === undefined
   ) {
-    errors.push("At least one field is required");
+    errors.push("Vui lòng nhập ít nhất một thông tin");
   }
 
   return errors;
@@ -113,14 +113,14 @@ const update = validate((req) => {
 
 const idParam = validate((req) => {
   if (!isUuid(req.params.id)) {
-    return ["Invalid schedule id"];
+    return ["Mã lịch làm việc không hợp lệ"];
   }
   return [];
 });
 
 const staffIdParam = validate((req) => {
   if (!isUuid(req.params.id)) {
-    return ["Invalid staff id"];
+    return ["Mã nhân viên không hợp lệ"];
   }
   return [];
 });
@@ -128,10 +128,10 @@ const staffIdParam = validate((req) => {
 const status = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid schedule id");
+    errors.push("Mã lịch làm việc không hợp lệ");
   }
   if (!SCHEDULE_STATUSES.has(req.body?.status)) {
-    errors.push("Status must be AVAILABLE, UNAVAILABLE, or OFF");
+    errors.push("Trạng thái ca phải là sẵn sàng, tạm ngưng hoặc nghỉ");
   }
   return errors;
 });
@@ -141,23 +141,23 @@ const listQuery = validate((req) => {
   const { staffId, date, from, to, status: statusQuery } = req.query || {};
 
   if (staffId !== undefined && !isUuid(staffId)) {
-    errors.push("Invalid staffId");
+    errors.push("Mã nhân viên không hợp lệ");
   }
   if (date !== undefined && !isValidDate(date)) {
-    errors.push("date must be YYYY-MM-DD");
+    errors.push("Ngày phải theo dạng năm-tháng-ngày");
   }
   if (from !== undefined && !isValidDate(from)) {
-    errors.push("from must be YYYY-MM-DD");
+    errors.push("Ngày bắt đầu phải theo dạng năm-tháng-ngày");
   }
   if (to !== undefined && !isValidDate(to)) {
-    errors.push("to must be YYYY-MM-DD");
+    errors.push("Ngày kết thúc phải theo dạng năm-tháng-ngày");
   }
   if (
     statusQuery !== undefined &&
     statusQuery !== "ALL" &&
     !SCHEDULE_STATUSES.has(statusQuery)
   ) {
-    errors.push("Invalid status filter");
+    errors.push("Bộ lọc trạng thái không hợp lệ");
   }
 
   return errors;

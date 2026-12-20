@@ -26,9 +26,9 @@ function verifyToken(token) {
     return jwt.verify(token, getSecret());
   } catch (error) {
     if (error.name === "TokenExpiredError") {
-      throw new AppError("Token expired", 401);
+      throw new AppError("Phiên đăng nhập đã hết hạn", 401);
     }
-    throw new AppError("Invalid token", 401);
+    throw new AppError("Phiên đăng nhập không hợp lệ", 401);
   }
 }
 

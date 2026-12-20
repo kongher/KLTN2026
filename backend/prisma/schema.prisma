@@ -220,6 +220,7 @@ model Staff {
 
 model ServiceCategory {
   id          String         @id @default(uuid()) @db.Char(36)
+  code        String         @unique @db.VarChar(50)
   name        String         @unique @db.VarChar(150)
   description String?        @db.Text
   status      CategoryStatus @default(ACTIVE)
@@ -307,7 +308,7 @@ model Booking {
   bookingDate DateTime      @db.Date
   startTime   String        @db.VarChar(8)
   endTime     String        @db.VarChar(8)
-  status         BookingStatus        @default(PENDING_PAYMENT)
+  status         BookingStatus        @default(PENDING)
   completedAt    DateTime?
   paymentStatus  BookingPaymentStatus @default(UNPAID)
   paymentMethod  BookingCheckoutMethod?
@@ -562,6 +563,8 @@ model RegistrationOtp {
   email          String    @db.VarChar(191)
   phone          String    @db.VarChar(20)
   name           String    @db.VarChar(150)
+  dateOfBirth    DateTime? @db.Date
+  gender         String?   @db.VarChar(20)
   passwordHash   String    @db.VarChar(255)
   otpHash        String    @db.VarChar(64)
   expiresAt      DateTime

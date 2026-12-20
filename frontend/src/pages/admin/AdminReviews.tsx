@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchAdminReviews, patchReviewStatus } from "../../services/reviewService";
+import { fetchAdminReviews } from "../../services/reviewService";
 import type { ServiceReview } from "../../types/review";
 import type { Pagination } from "../../types/service";
 import { getErrorMessage } from "../../utils/getErrorMessage";
@@ -15,7 +15,6 @@ export default function AdminReviews() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
 
   async function load() {
     setLoading(true);
@@ -41,16 +40,6 @@ export default function AdminReviews() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, search, rating, status]);
-
-  async function toggleStatus(review: ServiceReview) {
-    try {
-      await patchReviewStatus(review.id, review.status === "VISIBLE" ? "HIDDEN" : "VISIBLE");
-      setMessage(review.status === "VISIBLE" ? "Đã ẩn đánh giá" : "Đã hiển thị lại đánh giá");
-      await load();
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
-  }
 
   return (
     <section className="space-y-6">
@@ -106,7 +95,6 @@ export default function AdminReviews() {
         </select>
       </div>
 
-      {message ? <p className="text-sm text-spa-primary">{message}</p> : null}
       {error ? <p className="text-sm text-rose-700">{error}</p> : null}
       {loading ? <p className="text-sm text-spa-muted">Đang tải...</p> : null}
 
@@ -137,18 +125,9 @@ export default function AdminReviews() {
                 <td className="px-4 py-3">{review.status === "VISIBLE" ? "Hiển thị" : "Ẩn"}</td>
                 <td className="px-4 py-3">{new Date(review.createdAt).toLocaleDateString("vi-VN")}</td>
                 <td className="px-4 py-3">
-                  <div className="flex flex-col items-start gap-1">
-                    <Link to={`/admin/reviews/${review.id}`} className="text-spa-primary hover:underline">
-                      Chi tiết
-                    </Link>
-                    <button
-                      type="button"
-                      className="text-spa-muted hover:text-spa-dark"
-                      onClick={() => void toggleStatus(review)}
-                    >
-                      {review.status === "VISIBLE" ? "Ẩn" : "Hiển thị"}
-                    </button>
-                  </div>
+                  <Link to={`/admin/reviews/${review.id}`} className="text-spa-primary hover:underline">
+                    Chi tiết
+                  </Link>
                 </td>
               </tr>
             ))}

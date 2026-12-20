@@ -10,6 +10,7 @@ import {
 import type { Pagination, SpaService } from "../../types/service";
 import { formatDuration, formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { CATALOG_STATUS_LABEL } from "../../utils/statusLabels";
 
 export default function AdminServices() {
   const [services, setServices] = useState<SpaService[]>([]);
@@ -71,8 +72,8 @@ export default function AdminServices() {
     } catch (err) {
       const text = getErrorMessage(err);
       setError(text);
-      if (text.toLowerCase().includes("inactive")) {
-        setMessage("Dịch vụ đang được sử dụng. Hãy dùng Deactivate.");
+      if (text.includes("ngưng hoạt động")) {
+        setMessage("Dịch vụ đang được sử dụng. Hãy chuyển sang ngưng hoạt động.");
       }
     }
   }
@@ -127,8 +128,8 @@ export default function AdminServices() {
           className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
         >
           <option value="ALL">Tất cả trạng thái</option>
-          <option value="ACTIVE">ACTIVE</option>
-          <option value="INACTIVE">INACTIVE</option>
+          <option value="ACTIVE">Đang hoạt động</option>
+          <option value="INACTIVE">Ngưng hoạt động</option>
         </select>
       </div>
 
@@ -172,7 +173,7 @@ export default function AdminServices() {
                         : "bg-black/5 text-spa-muted"
                     }`}
                   >
-                    {service.status}
+                    {CATALOG_STATUS_LABEL[service.status] || service.status}
                   </span>
                 </td>
                 <td className="px-4 py-3">

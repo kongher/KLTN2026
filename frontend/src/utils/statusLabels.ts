@@ -44,6 +44,50 @@ export const PAYMENT_METHOD_LABEL: Record<string, string> = {
   PAY_AT_SPA: "Thanh toán tại spa",
 };
 
+export const CATALOG_STATUS_LABEL: Record<string, string> = {
+  ACTIVE: "Đang hoạt động",
+  INACTIVE: "Ngưng hoạt động",
+};
+
+export const COUPON_STATUS_LABEL: Record<string, string> = {
+  ACTIVE: "Đang áp dụng",
+  INACTIVE: "Ngưng",
+  EXPIRED: "Hết hạn",
+};
+
+export const CUSTOMER_COUPON_STATUS_LABEL: Record<string, string> = {
+  AVAILABLE: "Có thể dùng",
+  RESERVED: "Đang giữ",
+  USED: "Đã dùng",
+  EXPIRED: "Hết hạn",
+  REVOKED: "Đã thu hồi",
+};
+
+export const EMAIL_SEND_STATUS_LABEL: Record<string, string> = {
+  PENDING: "Chờ gửi",
+  SENT: "Đã gửi",
+  FAILED: "Gửi thất bại",
+};
+
+export const PAYMENT_TX_STATUS_LABEL: Record<string, string> = {
+  SUCCESS: "Thành công",
+  PENDING: "Đang chờ",
+  FAILED: "Thất bại",
+  CANCELLED: "Đã hủy",
+  EXPIRED: "Hết hạn",
+};
+
+export const GENDER_LABEL: Record<string, string> = {
+  MALE: "Nam",
+  FEMALE: "Nữ",
+  OTHER: "Khác",
+};
+
+export const REVIEW_STATUS_LABEL: Record<string, string> = {
+  VISIBLE: "Hiện",
+  HIDDEN: "Ẩn",
+};
+
 export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
   PENDING_PAYMENT: "Chờ chọn thanh toán",
   PENDING: "Chờ xác nhận",

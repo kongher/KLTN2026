@@ -64,7 +64,7 @@ function nextSendCount(record, now) {
   const sendCount = hourElapsed ? 1 : record.sendCount + 1;
   if (sendCount > MAX_SENDS_PER_HOUR) {
     throw new AppError(
-      "Too many verification requests. Please try again later.",
+      "Bạn đã yêu cầu mã quá nhiều lần. Vui lòng thử lại sau.",
       429
     );
   }
@@ -78,7 +78,7 @@ async function startPasswordReset(email) {
   });
 
   if (!user) {
-    throw new AppError("No account found with this email", 404);
+    throw new AppError("Không tìm thấy tài khoản với email này", 404);
   }
 
   const otpCode = generateOtpCode();
@@ -114,24 +114,24 @@ async function verifyPasswordResetOtp({ email, otp }) {
   const code = String(otp || "").trim();
 
   if (!/^\d{6}$/.test(code)) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   const record = await findActiveRecord(normalizedEmail);
   if (!record) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   if (record.failedAttempts >= MAX_FAILED_ATTEMPTS) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   if (record.usedAt) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   if (new Date(record.expiresAt).getTime() <= Date.now()) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   if (!verifyOtpCode(code, record.otpHash)) {
@@ -139,7 +139,7 @@ async function verifyPasswordResetOtp({ email, otp }) {
       where: { id: record.id },
       data: { failedAttempts: { increment: 1 } },
     });
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   await prisma.passwordResetOtp.update({
@@ -156,23 +156,23 @@ async function resendPasswordResetOtp({ email }) {
   const record = await findActiveRecord(normalizedEmail);
 
   if (!record || record.usedAt) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   const cooldownEnds = new Date(record.lastSentAt).getTime() + RESEND_COOLDOWN_MS;
   if (Date.now() < cooldownEnds) {
-    throw new AppError("Please wait before requesting a new code", 429);
+    throw new AppError("Vui lòng đợi một lát trước khi gửi lại mã", 429);
   }
 
   if (new Date(record.expiresAt).getTime() <= Date.now()) {
     throw new AppError(
-      "Verification has expired. Please request a new code from the forgot password page.",
+      "Mã xác thực đã hết hạn. Vui lòng gửi lại từ trang quên mật khẩu.",
       400
     );
   }
 
   if (record.failedAttempts >= MAX_FAILED_ATTEMPTS) {
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Mã OTP không đúng hoặc đã hết hạn", 400);
   }
 
   const user = await prisma.user.findUnique({
@@ -180,7 +180,7 @@ async function resendPasswordResetOtp({ email }) {
   });
 
   if (!user) {
-    throw new AppError("No account found with this email", 404);
+    throw new AppError("Không tìm thấy tài khoản với email này", 404);
   }
 
   const otpCode = generateOtpCode();

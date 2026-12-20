@@ -9,7 +9,7 @@ import type { PaymentDetails } from "../../types/payment";
 import type { Booking, BookingStatus } from "../../types/booking";
 import { formatDuration, formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
-import { BOOKING_PAYMENT_STATUS_LABEL, BOOKING_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "../../utils/statusLabels";
+import { BOOKING_PAYMENT_STATUS_LABEL, BOOKING_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_TX_STATUS_LABEL } from "../../utils/statusLabels";
 
 function formatTime(value: string) {
   return value.slice(0, 5);
@@ -117,8 +117,6 @@ export default function AdminBookingDetail() {
             {booking.service?.name || "Lịch hẹn"}
           </h2>
           <p className="mt-2 text-sm text-spa-muted">
-            Nhân viên {booking.staff?.name || "phụ trách"} xác nhận và hoàn thành ca. Bạn có thể hủy lịch
-            khi cần và phải ghi lý do.
           </p>
         </div>
         <Link to="/admin/bookings" className="rounded-full border px-5 py-2.5 text-sm">
@@ -223,7 +221,7 @@ export default function AdminBookingDetail() {
                   {formatPrice(payment.amount)} · {PAYMENT_METHOD_LABEL[payment.method] || payment.method}
                 </p>
                 <p className="text-xs text-spa-muted">
-                  {payment.recordedBy?.name || "Hệ thống"} · {new Date(payment.createdAt).toLocaleString("vi-VN")} · {payment.status}
+                  {payment.recordedBy?.name || "Hệ thống"} · {new Date(payment.createdAt).toLocaleString("vi-VN")} · {PAYMENT_TX_STATUS_LABEL[payment.status] || payment.status}
                 </p>
               </div>
             ))}

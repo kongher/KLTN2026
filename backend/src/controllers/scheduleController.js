@@ -7,7 +7,7 @@ const list = asyncHandler(async (req, res) => {
     role: req.user.role,
     userId: req.user.userId,
   });
-  return success(res, "Schedules fetched", items, 200, { pagination });
+  return success(res, "Đã tải lịch làm việc", items, 200, { pagination });
 });
 
 const getById = asyncHandler(async (req, res) => {
@@ -15,7 +15,7 @@ const getById = asyncHandler(async (req, res) => {
     role: req.user.role,
     userId: req.user.userId,
   });
-  return success(res, "Schedule fetched", data);
+  return success(res, "Đã tải lịch làm việc", data);
 });
 
 const listByStaff = asyncHandler(async (req, res) => {
@@ -27,22 +27,22 @@ const listByStaff = asyncHandler(async (req, res) => {
       userId: req.user.userId,
     }
   );
-  return success(res, "Staff schedules fetched", items, 200, { pagination });
+  return success(res, "Đã tải lịch làm việc", items, 200, { pagination });
 });
 
 const create = asyncHandler(async (req, res) => {
   const data = await scheduleService.createSchedule(req.body, req.user);
-  return success(res, "Schedule created", data, 201);
+  return success(res, "Đã tạo lịch làm việc", data, 201);
 });
 
 const repeat = asyncHandler(async (req, res) => {
   const data = await scheduleService.createRepeatingSchedules(req.body, req.user);
-  return success(res, "Repeating schedules created", data, 201);
+  return success(res, "Đã tạo lịch lặp lại", data, 201);
 });
 
 const update = asyncHandler(async (req, res) => {
   const data = await scheduleService.updateSchedule(req.params.id, req.body, req.user);
-  return success(res, "Schedule updated", data);
+  return success(res, "Đã cập nhật lịch làm việc", data);
 });
 
 const changeStatus = asyncHandler(async (req, res) => {
@@ -50,7 +50,7 @@ const changeStatus = asyncHandler(async (req, res) => {
     acknowledgeImpact: req.body.acknowledgeImpact === true,
     actor: req.user,
   });
-  return success(res, "Schedule status updated", data);
+  return success(res, "Đã cập nhật trạng thái ca", data);
 });
 
 const remove = asyncHandler(async (req, res) => {
@@ -58,7 +58,7 @@ const remove = asyncHandler(async (req, res) => {
     acknowledgeImpact: req.query.acknowledgeImpact === "true",
     actor: req.user,
   });
-  return success(res, "Schedule deleted");
+  return success(res, "Đã xóa lịch làm việc");
 });
 
 module.exports = {

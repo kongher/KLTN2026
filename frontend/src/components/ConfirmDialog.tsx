@@ -3,7 +3,7 @@ type ConfirmTone = "danger" | "warning" | "default";
 type ConfirmDialogProps = {
   open: boolean;
   title: string;
-  description: string;
+  description?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: ConfirmTone;
@@ -46,7 +46,9 @@ export default function ConfirmDialog({
         <h3 id="confirm-dialog-title" className="text-lg font-semibold text-spa-dark">
           {title}
         </h3>
-        <p className="mt-3 whitespace-pre-line text-sm leading-6 text-spa-muted">{description}</p>
+        {description ? (
+          <p className="mt-3 whitespace-pre-line text-sm leading-6 text-spa-muted">{description}</p>
+        ) : null}
         <div className="mt-6 flex justify-end gap-3">
           <button
             type="button"

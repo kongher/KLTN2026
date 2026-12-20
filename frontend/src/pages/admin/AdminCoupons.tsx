@@ -6,6 +6,7 @@ import type { AdminCoupon } from "../../types/coupon";
 import type { Pagination } from "../../types/service";
 import { formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { COUPON_STATUS_LABEL } from "../../utils/statusLabels";
 
 function typeLabel(coupon: AdminCoupon) {
   if (coupon.type === "PERCENTAGE") {
@@ -70,7 +71,6 @@ export default function AdminCoupons() {
           <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Ưu đãi cá nhân</p>
           <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Quản lý mã giảm giá</h2>
           <p className="mt-2 text-sm text-spa-muted">
-            Tạo chương trình, cấp mã cho khách hàng qua email và theo dõi lượt sử dụng.
           </p>
         </div>
         <Link
@@ -150,7 +150,7 @@ export default function AdminCoupons() {
                           : "bg-black/5 text-spa-muted"
                       }`}
                     >
-                      {coupon.status}
+                      {COUPON_STATUS_LABEL[coupon.status] || coupon.status}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">

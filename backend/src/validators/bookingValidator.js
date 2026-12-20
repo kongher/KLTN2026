@@ -36,13 +36,13 @@ const create = validate((req) => {
   const { serviceId, staffId, bookingDate, startTime, note, voucherId, customerCouponId } =
     req.body || {};
 
-  if (!isUuid(serviceId)) errors.push("Invalid serviceId");
-  if (!isUuid(staffId)) errors.push("Invalid staffId");
-  if (!isValidDate(bookingDate)) errors.push("bookingDate must be YYYY-MM-DD");
-  if (!isValidTime(startTime)) errors.push("startTime must be HH:mm or HH:mm:ss");
-  if (!optionalString(note, 2000)) errors.push("Note is too long");
+  if (!isUuid(serviceId)) errors.push("Mã dịch vụ không hợp lệ");
+  if (!isUuid(staffId)) errors.push("Mã nhân viên không hợp lệ");
+  if (!isValidDate(bookingDate)) errors.push("Ngày đặt lịch phải theo dạng năm-tháng-ngày");
+  if (!isValidTime(startTime)) errors.push("Giờ bắt đầu không hợp lệ");
+  if (!optionalString(note, 2000)) errors.push("Ghi chú quá dài");
   if (voucherId !== undefined && voucherId !== null && voucherId !== "" && !isUuid(voucherId)) {
-    errors.push("Invalid voucherId");
+    errors.push("Mã giảm giá không hợp lệ");
   }
   if (
     customerCouponId !== undefined &&
@@ -50,14 +50,14 @@ const create = validate((req) => {
     customerCouponId !== "" &&
     !isUuid(customerCouponId)
   ) {
-    errors.push("Invalid customerCouponId");
+    errors.push("Mã giảm giá không hợp lệ");
   }
 
   return errors;
 });
 
 const idParam = validate((req) => {
-  if (!isUuid(req.params.id)) return ["Invalid booking id"];
+  if (!isUuid(req.params.id)) return ["Mã lịch hẹn không hợp lệ"];
   return [];
 });
 
@@ -65,7 +65,7 @@ function cancelReasonError(value, required) {
   if (value === undefined || value === null || value === "") {
     return required ? "Vui lòng chọn hoặc nhập lý do hủy lịch" : null;
   }
-  if (typeof value !== "string") return "cancelReason must be a string";
+  if (typeof value !== "string") return "Lý do hủy không hợp lệ";
   const trimmed = value.trim();
   if (!trimmed) return required ? "Vui lòng chọn hoặc nhập lý do hủy lịch" : null;
   if (trimmed.length > 500) return "Lý do hủy tối đa 500 ký tự";
@@ -96,19 +96,19 @@ const listQuery = validate((req) => {
   const { status, from, to, search, paymentStatus } = req.query || {};
 
   if (status !== undefined && status !== "ALL" && !BOOKING_STATUSES.has(status)) {
-    errors.push("Invalid status filter");
+    errors.push("Bộ lọc trạng thái không hợp lệ");
   }
   if (
     paymentStatus !== undefined &&
     paymentStatus !== "ALL" &&
     !BOOKING_PAYMENT_STATUSES.has(paymentStatus)
   ) {
-    errors.push("Invalid payment status filter");
+    errors.push("Bộ lọc trạng thái thanh toán không hợp lệ");
   }
-  if (from !== undefined && !isValidDate(from)) errors.push("from must be YYYY-MM-DD");
-  if (to !== undefined && !isValidDate(to)) errors.push("to must be YYYY-MM-DD");
+  if (from !== undefined && !isValidDate(from)) errors.push("Ngày bắt đầu phải theo dạng năm-tháng-ngày");
+  if (to !== undefined && !isValidDate(to)) errors.push("Ngày kết thúc phải theo dạng năm-tháng-ngày");
   if (search !== undefined && typeof search !== "string") {
-    errors.push("search must be a string");
+    errors.push("Từ khóa tìm kiếm không hợp lệ");
   }
 
   return errors;
@@ -118,9 +118,9 @@ const availableStaffQuery = validate((req) => {
   const errors = [];
   const { serviceId, bookingDate } = req.query || {};
 
-  if (!isUuid(serviceId)) errors.push("Invalid serviceId");
+  if (!isUuid(serviceId)) errors.push("Mã dịch vụ không hợp lệ");
   if (bookingDate !== undefined && bookingDate !== "" && !isValidDate(bookingDate)) {
-    errors.push("bookingDate must be YYYY-MM-DD");
+    errors.push("Ngày đặt lịch phải theo dạng năm-tháng-ngày");
   }
 
   return errors;
@@ -130,9 +130,9 @@ const availableSlotsQuery = validate((req) => {
   const errors = [];
   const { serviceId, staffId, bookingDate } = req.query || {};
 
-  if (!isUuid(serviceId)) errors.push("Invalid serviceId");
-  if (!isUuid(staffId)) errors.push("Invalid staffId");
-  if (!isValidDate(bookingDate)) errors.push("bookingDate must be YYYY-MM-DD");
+  if (!isUuid(serviceId)) errors.push("Mã dịch vụ không hợp lệ");
+  if (!isUuid(staffId)) errors.push("Mã nhân viên không hợp lệ");
+  if (!isValidDate(bookingDate)) errors.push("Ngày đặt lịch phải theo dạng năm-tháng-ngày");
 
   return errors;
 });

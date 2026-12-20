@@ -129,7 +129,7 @@ export default function CustomerForm() {
           />
         </label>
         <ImageUpload
-          label="Avatar"
+          label="Ảnh đại diện"
           value={avatar}
           onChange={setAvatar}
           folder="spa-management/avatars"

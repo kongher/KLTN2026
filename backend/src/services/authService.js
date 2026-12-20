@@ -9,7 +9,10 @@ const {
 } = require("../utils/userMapper");
 
 function userInclude() {
-  return { role: true };
+  return {
+    role: true,
+    customer: { select: { dateOfBirth: true, gender: true } },
+  };
 }
 
 async function findUserByEmailOrPhone(identifier) {
@@ -43,20 +46,20 @@ async function login({ email, phone, identifier, password }) {
   const user = await findUserByEmailOrPhone(loginId);
 
   if (!user) {
-    throw new AppError("Invalid credentials", 401);
+    throw new AppError("Email/SĐT hoặc mật khẩu không đúng", 401);
   }
 
   const matched = await comparePassword(password, user.password);
   if (!matched) {
-    throw new AppError("Invalid credentials", 401);
+    throw new AppError("Email/SĐT hoặc mật khẩu không đúng", 401);
   }
 
   if (isAccountBlocked(user.status)) {
-    throw new AppError("Tài khoản đã bị khóa hãy liên hệ admin.", 403);
+    throw new AppError("Tài khoản đã bị khóa. Hãy liên hệ quản trị viên.", 403);
   }
 
   if (user.role?.name === "CUSTOMER" && user.emailVerified === false) {
-    throw new AppError("Invalid credentials", 401);
+    throw new AppError("Email/SĐT hoặc mật khẩu không đúng", 401);
   }
 
   await prisma.user.update({
@@ -79,7 +82,7 @@ async function getMe(userId) {
   });
 
   if (!user) {
-    throw new AppError("User not found", 404);
+    throw new AppError("Không tìm thấy tài khoản", 404);
   }
 
   return toPublicUser(user);
@@ -91,16 +94,16 @@ async function changePassword(userId, currentPassword, newPassword) {
   });
 
   if (!user) {
-    throw new AppError("User not found", 404);
+    throw new AppError("Không tìm thấy tài khoản", 404);
   }
 
   if (user.mustChangePassword) {
-    throw new AppError("Use initial password setup instead", 400);
+    throw new AppError("Hãy dùng chức năng đặt mật khẩu lần đầu", 400);
   }
 
   const matched = await comparePassword(currentPassword, user.password);
   if (!matched) {
-    throw new AppError("Current password is incorrect", 400);
+    throw new AppError("Mật khẩu hiện tại không chính xác", 400);
   }
 
   const hashed = await hashPassword(newPassword);
@@ -132,16 +135,16 @@ async function setInitialPassword(userId, newPassword) {
   });
 
   if (!user) {
-    throw new AppError("User not found", 404);
+    throw new AppError("Không tìm thấy tài khoản", 404);
   }
 
   if (!user.mustChangePassword) {
-    throw new AppError("Initial password change is not required", 400);
+    throw new AppError("Tài khoản không cần đặt mật khẩu lần đầu", 400);
   }
 
   const sameAsTemporary = await comparePassword(newPassword, user.password);
   if (sameAsTemporary) {
-    throw new AppError("New password must be different from temporary password", 400);
+    throw new AppError("Mật khẩu mới phải khác mật khẩu tạm", 400);
   }
 
   const hashed = await hashPassword(newPassword);
@@ -167,7 +170,7 @@ async function resetPassword(token, newPassword) {
   const payload = verifyToken(token);
 
   if (payload.type !== "password_reset" || !payload.userId) {
-    throw new AppError("Invalid reset token", 400);
+    throw new AppError("Phiên đặt lại mật khẩu không hợp lệ", 400);
   }
 
   const user = await prisma.user.findUnique({
@@ -176,7 +179,7 @@ async function resetPassword(token, newPassword) {
   });
 
   if (!user) {
-    throw new AppError("User not found", 404);
+    throw new AppError("Không tìm thấy tài khoản", 404);
   }
 
   const hashed = await hashPassword(newPassword);

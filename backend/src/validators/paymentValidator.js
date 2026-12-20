@@ -3,33 +3,17 @@ const { isUuid } = require("./common");
 
 const MANUAL_METHODS = new Set(["CASH", "BANK_TRANSFER", "OTHER"]);
 
-const PAYMENT_TYPES = new Set(["FULL", "DEPOSIT"]);
-
-const createVnpay = validate((req) => {
-  const errors = [];
-  const { bookingId, paymentType } = req.body || {};
-
-  if (!isUuid(bookingId)) {
-    errors.push("Invalid bookingId");
-  }
-
-  if (!paymentType || !PAYMENT_TYPES.has(paymentType)) {
-    errors.push("paymentType must be FULL or DEPOSIT");
-  }
-
-  return errors;
-});
-
 const bookingIdParam = validate((req) => {
   if (!isUuid(req.params.bookingId)) {
-    return ["Invalid booking id"];
+    return ["Mã lịch hẹn không hợp lệ"];
   }
   return [];
 });
 
 const listQuery = validate((req) => {
   const errors = [];
-  const { status, method, search, staffId, bookingPaymentStatus } = req.query || {};
+  const { status, method, search, staffId, bookingPaymentStatus, paymentType, preset, from, to, granularity } =
+    req.query || {};
   const bookingPaymentStatuses = new Set([
     "UNPAID",
     "PARTIALLY_PAID",
@@ -39,26 +23,46 @@ const listQuery = validate((req) => {
   ]);
 
   const paymentStatuses = new Set(["PENDING", "SUCCESS", "FAILED", "CANCELLED", "EXPIRED"]);
-  const methods = new Set(["VNPAY", "CASH", "BANK_TRANSFER", "OTHER"]);
+  const methods = new Set(["CASH", "BANK_TRANSFER", "OTHER"]);
 
   if (status !== undefined && !paymentStatuses.has(status)) {
-    errors.push("Invalid status filter");
+    errors.push("Bộ lọc trạng thái không hợp lệ");
   }
   if (method !== undefined && !methods.has(method)) {
-    errors.push("Invalid method filter");
+    errors.push("Bộ lọc phương thức không hợp lệ");
   }
   if (search !== undefined && typeof search !== "string") {
-    errors.push("search must be a string");
+    errors.push("Từ khóa tìm kiếm không hợp lệ");
   }
   if (staffId !== undefined && staffId !== "" && !isUuid(staffId)) {
-    errors.push("Invalid staffId");
+    errors.push("Mã nhân viên không hợp lệ");
   }
   if (
     bookingPaymentStatus !== undefined &&
     bookingPaymentStatus !== "ALL" &&
     !bookingPaymentStatuses.has(bookingPaymentStatus)
   ) {
-    errors.push("Invalid booking payment status");
+    errors.push("Trạng thái thanh toán không hợp lệ");
+  }
+  if (paymentType !== undefined && paymentType !== "" && !["FULL", "DEPOSIT", "REMAINDER"].includes(paymentType)) {
+    errors.push("Loại thanh toán không hợp lệ");
+  }
+  const presets = new Set([
+    "today",
+    "yesterday",
+    "last7",
+    "thisWeek",
+    "thisMonth",
+    "lastMonth",
+    "thisYear",
+    "allTime",
+    "custom",
+  ]);
+  if (preset !== undefined && !presets.has(preset)) errors.push("Khoảng thời gian không hợp lệ");
+  if (from !== undefined && from !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(from)) errors.push("Ngày bắt đầu phải theo dạng năm-tháng-ngày");
+  if (to !== undefined && to !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(to)) errors.push("Ngày kết thúc phải theo dạng năm-tháng-ngày");
+  if (granularity !== undefined && !["day", "week", "month"].includes(granularity)) {
+    errors.push("Cách nhóm thời gian không hợp lệ");
   }
 
   return errors;
@@ -87,7 +91,7 @@ const collectPayment = validate((req) => {
 
 const adjustPayment = validate((req) => {
   const errors = [];
-  if (!isUuid(req.params.id)) errors.push("Invalid payment id");
+  if (!isUuid(req.params.id)) errors.push("Mã giao dịch không hợp lệ");
   const { amount, method, confirm, bankTransferConfirmed, note } = req.body || {};
   if (confirm !== true) errors.push("Cần xác nhận trước khi điều chỉnh giao dịch");
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
@@ -104,7 +108,6 @@ const adjustPayment = validate((req) => {
 });
 
 module.exports = {
-  createVnpay,
   bookingIdParam,
   listQuery,
   collectPayment,

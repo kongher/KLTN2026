@@ -13,7 +13,7 @@ const activityLog = require("./activityLogService");
 function parseDateOnly(value) {
   const date = new Date(`${String(value).trim()}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime())) {
-    throw new AppError("Invalid date", 400);
+    throw new AppError("Ngày không hợp lệ", 400);
   }
   return date;
 }
@@ -78,7 +78,7 @@ function serializeCustomerCoupon(record) {
 
 async function findCustomerByUserId(userId) {
   const customer = await prisma.customer.findUnique({ where: { userId } });
-  if (!customer) throw new AppError("Customer profile not found", 404);
+  if (!customer) throw new AppError("Không tìm thấy hồ sơ khách hàng", 404);
   return customer;
 }
 
@@ -96,7 +96,7 @@ async function resolveCustomerUserIds({ customerUserIds, assignAllCustomers }) {
 
   const ids = Array.isArray(customerUserIds) ? [...new Set(customerUserIds)] : [];
   if (ids.length === 0) {
-    throw new AppError("Select at least one customer to assign the coupon", 400);
+    throw new AppError("Hãy chọn ít nhất một khách hàng", 400);
   }
 
   const users = await prisma.user.findMany({
@@ -109,7 +109,7 @@ async function resolveCustomerUserIds({ customerUserIds, assignAllCustomers }) {
   });
 
   if (users.length !== ids.length) {
-    throw new AppError("One or more selected users are not active customers", 400);
+    throw new AppError("Một hoặc nhiều tài khoản chọn không phải khách hàng đang hoạt động", 400);
   }
 
   return ids;
@@ -146,7 +146,7 @@ async function sendAssignmentEmails(customerCoupons) {
         where: { id: row.id },
         data: {
           emailStatus: "FAILED",
-          emailError: error.message || "Failed to send email",
+          emailError: "Không gửi được email",
         },
       });
     }
@@ -156,59 +156,59 @@ async function sendAssignmentEmails(customerCoupons) {
 function validateVoucherPayload(body, { isUpdate = false } = {}) {
   const errors = [];
   if (!isUpdate || body.name !== undefined) {
-    if (!body.name || String(body.name).trim().length < 2) errors.push("Program name is required");
+    if (!body.name || String(body.name).trim().length < 2) errors.push("Vui lòng nhập tên chương trình");
   }
   if (!isUpdate || body.code !== undefined) {
-    if (!body.code || String(body.code).trim().length < 3) errors.push("Coupon code is required");
+    if (!body.code || String(body.code).trim().length < 3) errors.push("Vui lòng nhập mã giảm giá");
   }
   if (!isUpdate || body.type !== undefined) {
-    if (!["PERCENTAGE", "FIXED"].includes(body.type)) errors.push("Invalid discount type");
+    if (!["PERCENTAGE", "FIXED"].includes(body.type)) errors.push("Loại giảm giá không hợp lệ");
   }
   if (!isUpdate || body.value !== undefined) {
     const value = Number(body.value);
-    if (!Number.isFinite(value) || value <= 0) errors.push("Invalid discount value");
-    if (body.type === "PERCENTAGE" && value > 100) errors.push("Percentage cannot exceed 100");
+    if (!Number.isFinite(value) || value <= 0) errors.push("Giá trị giảm không hợp lệ");
+    if (body.type === "PERCENTAGE" && value > 100) errors.push("Phần trăm giảm không được vượt quá 100");
   }
   if (!isUpdate || body.usageLimit !== undefined) {
     const limit = Number(body.usageLimit);
-    if (!Number.isInteger(limit) || limit < 1) errors.push("Usage limit must be a positive integer");
+    if (!Number.isInteger(limit) || limit < 1) errors.push("Giới hạn lượt dùng phải là số nguyên dương");
   }
   if (body.usagePerCustomer !== undefined) {
     const limit = Number(body.usagePerCustomer);
     if (!Number.isInteger(limit) || limit < 1) {
-      errors.push("Per-customer usage limit must be a positive integer");
+      errors.push("Số lần dùng của mỗi khách phải là số nguyên dương");
     }
   }
   if (!isUpdate || body.startDate !== undefined) {
     try {
       parseDateOnly(body.startDate);
     } catch {
-      errors.push("Invalid start date");
+      errors.push("Ngày bắt đầu không hợp lệ");
     }
   }
   if (!isUpdate || body.endDate !== undefined) {
     try {
       parseDateOnly(body.endDate);
     } catch {
-      errors.push("Invalid end date");
+      errors.push("Ngày kết thúc không hợp lệ");
     }
   }
   if (errors.length) throw new AppError(errors.join("; "), 400);
 
   const start = parseDateOnly(body.startDate);
   const end = parseDateOnly(body.endDate);
-  if (end < start) throw new AppError("End date must be on or after start date", 400);
+  if (end < start) throw new AppError("Ngày kết thúc phải từ ngày bắt đầu trở đi", 400);
 }
 
 async function createCouponAndAssign(body, actor) {
   validateVoucherPayload(body);
   const userIds = await resolveCustomerUserIds(body);
   const customers = await mapUserIdsToCustomerIds(userIds);
-  if (customers.length === 0) throw new AppError("No customers found for assignment", 400);
+  if (customers.length === 0) throw new AppError("Không tìm thấy khách hàng để cấp mã", 400);
 
   const code = String(body.code).trim().toUpperCase();
   const existingCode = await prisma.voucher.findUnique({ where: { code } });
-  if (existingCode) throw new AppError("Coupon code already exists", 409);
+  if (existingCode) throw new AppError("Mã giảm giá đã tồn tại, vui lòng nhập mã khác", 409);
 
   const voucher = await prisma.$transaction(async (tx) => {
     const created = await tx.voucher.create({
@@ -268,7 +268,7 @@ async function createCouponAndAssign(body, actor) {
   });
 
   if (!created) {
-    throw new AppError("Coupon was created but could not be loaded", 500);
+    throw new AppError("Đã tạo mã giảm giá nhưng chưa tải lại được", 500);
   }
 
   const saved = serializeVoucher(created);
@@ -337,7 +337,7 @@ async function getCouponById(id) {
       customerCoupons: { where: { status: "USED" }, select: { id: true } },
     },
   });
-  if (!voucher || !voucher.isPersonalized) throw new AppError("Coupon not found", 404);
+  if (!voucher || !voucher.isPersonalized) throw new AppError("Không tìm thấy mã giảm giá", 404);
   return serializeVoucher({
     ...voucher,
     _count: {
@@ -349,7 +349,7 @@ async function getCouponById(id) {
 
 async function updateCoupon(id, body, actor) {
   const existing = await prisma.voucher.findUnique({ where: { id } });
-  if (!existing || !existing.isPersonalized) throw new AppError("Coupon not found", 404);
+  if (!existing || !existing.isPersonalized) throw new AppError("Không tìm thấy mã giảm giá", 404);
 
   validateVoucherPayload(
     {
@@ -392,10 +392,10 @@ async function updateCoupon(id, body, actor) {
 
 async function patchCouponStatus(id, status, actor) {
   if (!["ACTIVE", "INACTIVE"].includes(status)) {
-    throw new AppError("Invalid status", 400);
+    throw new AppError("Trạng thái không hợp lệ", 400);
   }
   const existing = await prisma.voucher.findUnique({ where: { id } });
-  if (!existing || !existing.isPersonalized) throw new AppError("Coupon not found", 404);
+  if (!existing || !existing.isPersonalized) throw new AppError("Không tìm thấy mã giảm giá", 404);
 
   await prisma.voucher.update({ where: { id }, data: { status } });
   const saved = await getCouponById(id);
@@ -482,7 +482,7 @@ async function retryFailedEmails(id) {
       customer: { include: { user: { select: { name: true, email: true } } } },
     },
   });
-  if (rows.length === 0) throw new AppError("No failed emails to retry", 400);
+  if (rows.length === 0) throw new AppError("Không có email thất bại để gửi lại", 400);
   await sendAssignmentEmails(rows);
   return { retried: rows.length };
 }
@@ -566,25 +566,25 @@ async function listMyCoupons(userId) {
 
 function assertCouponUsable(record, customerId, originalAmount) {
   if (record.customerId !== customerId) {
-    throw new AppError("Coupon does not belong to this customer", 403);
+    throw new AppError("Mã giảm giá không thuộc tài khoản này", 403);
   }
   if (record.status !== "AVAILABLE") {
-    throw new AppError("Coupon is not available", 400);
+    throw new AppError("Mã giảm giá không còn khả dụng", 400);
   }
   if (record.voucher.status !== "ACTIVE") {
-    throw new AppError("Coupon program is inactive", 400);
+    throw new AppError("Chương trình giảm giá đang ngưng", 400);
   }
   if (!isVoucherInDateRange(record.voucher)) {
-    throw new AppError("Coupon is outside the valid date range", 400);
+    throw new AppError("Mã giảm giá nằm ngoài thời gian áp dụng", 400);
   }
   if (record.voucher.usedCount >= record.voucher.usageLimit) {
-    throw new AppError("Coupon redemption limit has been reached", 400);
+    throw new AppError("Mã giảm giá đã hết lượt sử dụng", 400);
   }
   if (
     record.voucher.minOrderAmount != null &&
     Number(originalAmount) < Number(record.voucher.minOrderAmount)
   ) {
-    throw new AppError("Order does not meet the minimum amount for this coupon", 400);
+    throw new AppError("Giá trị đơn chưa đạt mức tối thiểu của mã giảm giá", 400);
   }
 }
 
@@ -595,7 +595,7 @@ async function getAvailableCouponsForBooking(userId, serviceId) {
     select: { id: true, price: true, status: true },
   });
   if (!service || service.status !== "ACTIVE") {
-    throw new AppError("Service not found", 404);
+    throw new AppError("Không tìm thấy dịch vụ", 404);
   }
 
   const rows = await prisma.customerCoupon.findMany({
@@ -638,14 +638,14 @@ async function applyCoupon(userId, { customerCouponId, serviceId }) {
     select: { id: true, price: true, status: true },
   });
   if (!service || service.status !== "ACTIVE") {
-    throw new AppError("Service not found", 404);
+    throw new AppError("Không tìm thấy dịch vụ", 404);
   }
 
   const record = await prisma.customerCoupon.findUnique({
     where: { id: customerCouponId },
     include: { voucher: true },
   });
-  if (!record) throw new AppError("Coupon not found", 404);
+  if (!record) throw new AppError("Không tìm thấy mã giảm giá", 404);
 
   const synced = await syncCouponExpiryStatus(record);
   assertCouponUsable(synced, customer.id, service.price);
@@ -665,7 +665,7 @@ async function reserveCouponForBooking(tx, customerId, customerCouponId, service
     where: { id: customerCouponId },
     include: { voucher: true },
   });
-  if (!record) throw new AppError("Coupon not found", 404);
+  if (!record) throw new AppError("Không tìm thấy mã giảm giá", 404);
 
   assertCouponUsable(record, customerId, servicePrice);
 
@@ -674,7 +674,7 @@ async function reserveCouponForBooking(tx, customerId, customerCouponId, service
     data: { status: "RESERVED", reservedAt: new Date() },
   });
   if (updated.count !== 1) {
-    throw new AppError("Coupon is no longer available", 409);
+    throw new AppError("Mã giảm giá không còn khả dụng", 409);
   }
 
   const pricing = computeDiscountAmount(record.voucher, servicePrice);

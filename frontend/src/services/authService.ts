@@ -27,6 +27,8 @@ export async function registerRequest(payload: {
   email: string;
   phone: string;
   password: string;
+  dateOfBirth: string;
+  gender: "MALE" | "FEMALE" | "OTHER";
 }) {
   const { data } = await api.post<ApiSuccess<RegisterOtpPending>>("/auth/register", payload);
   return data.data;
@@ -140,6 +142,8 @@ export async function updateProfileRequest(payload: {
   phone?: string;
   avatar?: string;
   marketingEmailOptIn?: boolean;
+  dateOfBirth?: string;
+  gender?: "MALE" | "FEMALE" | "OTHER";
 }) {
   const { data } = await api.put<ApiSuccess<ProfileUser>>("/users/profile", payload);
   return data.data;

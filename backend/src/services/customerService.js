@@ -27,7 +27,7 @@ const ACCOUNT_STATUSES = new Set(["ACTIVE", "INACTIVE", "LOCKED", "BANNED"]);
 function accountStatusFilter(statusQuery) {
   if (!statusQuery || statusQuery === "ALL") return undefined;
   if (ACCOUNT_STATUSES.has(statusQuery)) return statusQuery;
-  throw new AppError("Invalid accountStatus", 400);
+  throw new AppError("Trạng thái tài khoản không hợp lệ", 400);
 }
 
 function formatDateOnly(value) {
@@ -65,7 +65,7 @@ async function findCustomerOrThrow(id) {
   });
 
   if (!customer) {
-    throw new AppError("Customer not found", 404);
+    throw new AppError("Không tìm thấy khách hàng", 404);
   }
 
   return customer;
@@ -198,9 +198,14 @@ async function updateCustomer(id, payload, actor) {
   return saved;
 }
 
+const SELF_ACCOUNT_MESSAGE = {
+  delete: "Bạn không thể xóa tài khoản của chính mình.",
+  "change the status of": "Bạn không thể đổi trạng thái tài khoản của chính mình.",
+};
+
 function assertNotSelf(customer, actorUserId, action) {
   if (actorUserId && customer.userId === actorUserId) {
-    throw new AppError(`You cannot ${action} your own account`, 400);
+    throw new AppError(SELF_ACCOUNT_MESSAGE[action] || "Bạn không thể thực hiện thao tác này với tài khoản của chính mình.", 400);
   }
 }
 
@@ -209,7 +214,7 @@ async function changeCustomerLock(id, { locked }, { actorUserId } = {}) {
   assertNotSelf(existing, actorUserId, "change the status of");
 
   if (typeof locked !== "boolean") {
-    throw new AppError("locked must be a boolean", 400);
+    throw new AppError("Trạng thái khóa không hợp lệ", 400);
   }
 
   await prisma.user.update({
@@ -240,7 +245,7 @@ async function deleteCustomer(id, { actorUserId } = {}) {
   });
 
   if (!customer) {
-    throw new AppError("Customer not found", 404);
+    throw new AppError("Không tìm thấy khách hàng", 404);
   }
 
   assertNotSelf(customer, actorUserId, "delete");

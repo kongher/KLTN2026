@@ -48,46 +48,46 @@ function validateStaffFields(body, { partial = false, requirePassword = false, r
 
   if (!partial || name !== undefined) {
     if (!isNonEmptyString(name) || name.trim().length < 2) {
-      errors.push("Name is required and must be at least 2 characters");
+      errors.push("Họ tên phải có ít nhất 2 ký tự");
     }
   }
 
   if (!partial || email !== undefined) {
     if (!isEmail(email)) {
-      errors.push("A valid email is required");
+      errors.push("Vui lòng nhập email hợp lệ");
     }
   }
 
   if (!partial || phone !== undefined) {
     if (!isPhone(phone)) {
-      errors.push("A valid Vietnamese phone number is required");
+      errors.push("Vui lòng nhập số điện thoại Việt Nam hợp lệ");
     }
   }
 
   if (requirePassword || password !== undefined) {
     if (requirePassword) {
       if (!isTemporaryPassword(password)) {
-        errors.push("Temporary password must be 4-72 characters");
+        errors.push("Mật khẩu tạm phải từ 4 đến 72 ký tự");
       }
     } else if (password !== undefined && !isTemporaryPassword(password)) {
-      errors.push("Temporary password must be 4-72 characters");
+      errors.push("Mật khẩu tạm phải từ 4 đến 72 ký tự");
     }
   }
 
   if (!optionalString(specialization, 150)) {
-    errors.push("Specialization is too long");
+    errors.push("Chuyên môn quá dài");
   }
 
   if (!optionalString(avatar, 500)) {
-    errors.push("Avatar URL is too long");
+    errors.push("Đường dẫn ảnh đại diện quá dài");
   }
 
   if (status !== undefined && !STAFF_STATUSES.has(status)) {
-    errors.push("Status must be ACTIVE or INACTIVE");
+    errors.push("Trạng thái phải là đang hoạt động hoặc ngưng hoạt động");
   }
 
   if (role !== undefined && !ACCOUNT_ROLES.has(role)) {
-    errors.push("Role must be STAFF or ADMIN");
+    errors.push("Vai trò phải là nhân viên hoặc quản trị viên");
   }
 
   if (requireDemographics || dateOfBirth !== undefined) {
@@ -115,7 +115,7 @@ const create = validate((req) =>
 const update = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid staff id");
+    errors.push("Mã nhân viên không hợp lệ");
   }
 
   errors.push(...validateStaffFields(req.body, { partial: true, requirePassword: false }));
@@ -137,7 +137,7 @@ const update = validate((req) => {
     dateOfBirth === undefined &&
     gender === undefined
   ) {
-    errors.push("At least one field is required");
+    errors.push("Vui lòng nhập ít nhất một thông tin");
   }
 
   return errors;
@@ -145,7 +145,7 @@ const update = validate((req) => {
 
 const idParam = validate((req) => {
   if (!isUuid(req.params.id)) {
-    return ["Invalid staff id"];
+    return ["Mã nhân viên không hợp lệ"];
   }
   return [];
 });
@@ -153,7 +153,7 @@ const idParam = validate((req) => {
 const status = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid staff id");
+    errors.push("Mã nhân viên không hợp lệ");
   }
 
   const { status: nextStatus, locked } = req.body || {};
@@ -161,15 +161,15 @@ const status = validate((req) => {
   const hasLocked = locked !== undefined;
 
   if (!hasStatus && !hasLocked) {
-    errors.push("Status or locked is required");
+    errors.push("Vui lòng chọn trạng thái hoặc khóa tài khoản");
   }
 
   if (hasStatus && !STAFF_STATUSES.has(nextStatus)) {
-    errors.push("Status must be ACTIVE or INACTIVE");
+    errors.push("Trạng thái phải là đang hoạt động hoặc ngưng hoạt động");
   }
 
   if (hasLocked && typeof locked !== "boolean") {
-    errors.push("locked must be a boolean");
+    errors.push("Trạng thái khóa không hợp lệ");
   }
 
   return errors;
@@ -178,17 +178,17 @@ const status = validate((req) => {
 const assignServices = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid staff id");
+    errors.push("Mã nhân viên không hợp lệ");
   }
 
   const serviceIds = req.body?.serviceIds;
   if (!Array.isArray(serviceIds)) {
-    errors.push("serviceIds must be an array");
+    errors.push("Danh sách dịch vụ không hợp lệ");
     return errors;
   }
 
   if (serviceIds.some((id) => !isUuid(id))) {
-    errors.push("All serviceIds must be valid UUIDs");
+    errors.push("Danh sách dịch vụ không hợp lệ");
   }
 
   return errors;
@@ -201,11 +201,11 @@ const updateProfile = validate((req) => {
   });
 
   if (req.body?.status !== undefined) {
-    errors.push("Staff cannot change status");
+    errors.push("Nhân viên không được đổi trạng thái");
   }
 
   if (req.body?.role !== undefined || req.body?.roleId !== undefined) {
-    errors.push("Staff cannot change role");
+    errors.push("Nhân viên không được đổi vai trò");
   }
 
   if (req.body?.email !== undefined) {
@@ -219,7 +219,7 @@ const updateProfile = validate((req) => {
     specialization === undefined &&
     avatar === undefined
   ) {
-    errors.push("At least one field is required");
+    errors.push("Vui lòng nhập ít nhất một thông tin");
   }
 
   return errors;
@@ -228,7 +228,7 @@ const updateProfile = validate((req) => {
 const emailChange = validate((req) => {
   const errors = [];
   if (req.params.id !== undefined && !isUuid(req.params.id)) {
-    errors.push("Invalid staff id");
+    errors.push("Mã nhân viên không hợp lệ");
   }
   if (!isEmail(req.body?.newEmail)) {
     errors.push("Email mới không hợp lệ");

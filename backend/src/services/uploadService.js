@@ -9,7 +9,7 @@ const upload = multer({
   },
   fileFilter(req, file, cb) {
     if (!file.mimetype?.startsWith("image/")) {
-      cb(new AppError("Only image files are allowed", 400));
+      cb(new AppError("Chỉ chấp nhận tệp ảnh", 400));
       return;
     }
     cb(null, true);
@@ -37,11 +37,11 @@ function uploadBufferToCloudinary(buffer, folder = "spa-management") {
 
 async function uploadImageFile(file, folder = "spa-management") {
   if (!isCloudinaryConfigured()) {
-    throw new AppError("Cloudinary is not configured", 500);
+    throw new AppError("Chức năng tải ảnh chưa được cấu hình", 500);
   }
 
   if (!file) {
-    throw new AppError("Image file is required", 400);
+    throw new AppError("Vui lòng chọn ảnh", 400);
   }
 
   const safeFolder =
@@ -62,7 +62,9 @@ async function uploadImageFile(file, folder = "spa-management") {
       bytes: result.bytes,
     };
   } catch (error) {
-    throw new AppError(error.message || "Failed to upload image", 500);
+    const detail = typeof error?.message === "string" ? error.message : "";
+    const vietnamese = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(detail);
+    throw new AppError(vietnamese ? detail : "Không thể tải ảnh lên. Vui lòng thử lại.", 500);
   }
 }
 

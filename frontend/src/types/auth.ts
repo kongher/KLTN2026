@@ -14,6 +14,8 @@ export type ProfileUser = AuthUser & {
   avatar: string | null;
   status: UserStatus;
   marketingEmailOptIn?: boolean;
+  dateOfBirth?: string | null;
+  gender?: "MALE" | "FEMALE" | "OTHER" | null;
 };
 
 export type ApiSuccess<T> = {

@@ -89,7 +89,6 @@ export default function AdminCouponCreate() {
       </Link>
       <h2 className="mt-4 text-2xl font-semibold text-spa-dark">Tạo mã giảm giá mới</h2>
       <p className="mt-2 text-sm text-spa-muted">
-        Sau khi lưu, hệ thống cấp mã cho khách đã chọn và gửi email thông báo (nếu SMTP hoạt động).
       </p>
 
       <form onSubmit={(event) => void handleSubmit(event)} className="mt-8 space-y-6">

@@ -113,9 +113,13 @@ export default function MySchedule() {
     setWeekStart(startOfSpaWeek(day));
   }
 
-  function shiftWeek(daysToAdd: number) {
-    setWeekStart((current) => addSpaDays(current, daysToAdd));
-    setSelectedDate((current) => addSpaDays(current, daysToAdd));
+  function jumpToWeek(nextWeekStart: string) {
+    const currentToday = spaToday();
+    const weekEnd = addSpaDays(nextWeekStart, 6);
+    setWeekStart(nextWeekStart);
+    setSelectedDate(
+      currentToday >= nextWeekStart && currentToday <= weekEnd ? currentToday : nextWeekStart
+    );
   }
 
   function itemsOn(day: string) {
@@ -123,15 +127,16 @@ export default function MySchedule() {
   }
 
   const selectedItems = itemsOn(selectedDate);
+  const visibleStatuses = new Set(
+    (view === "week" ? weekItems : schedules).map((schedule) => schedule.status)
+  );
+  const showStatusFilter = status !== "ALL" || visibleStatuses.size !== 1;
 
   return (
     <section>
       <div className="mb-6">
         <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Nhân viên</p>
         <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Lịch làm việc của tôi</h2>
-        <p className="mt-2 text-sm text-spa-muted">
-          Chỉ hiển thị ca của bạn. Lịch do quản trị xếp, bạn xem và không chỉnh sửa.
-        </p>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -159,24 +164,26 @@ export default function MySchedule() {
           <WeekNavigator
             weekStart={weekStart}
             selectedDate={selectedDate}
-            onShift={shiftWeek}
+            onJumpWeek={jumpToWeek}
             onToday={goToday}
             onPickDate={pickDate}
           />
         ) : null}
-        <select
-          value={status}
-          onChange={(event) => {
-            setStatus(event.target.value as "ALL" | ScheduleStatus);
-            setPage(1);
-          }}
-          className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
-        >
-          <option value="ALL">Tất cả trạng thái</option>
-          <option value="AVAILABLE">Sẵn sàng</option>
-          <option value="UNAVAILABLE">Tạm ngưng</option>
-          <option value="OFF">Nghỉ</option>
-        </select>
+        {showStatusFilter ? (
+          <select
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value as "ALL" | ScheduleStatus);
+              setPage(1);
+            }}
+            className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
+          >
+            <option value="ALL">Tất cả trạng thái</option>
+            <option value="AVAILABLE">Sẵn sàng</option>
+            <option value="UNAVAILABLE">Tạm ngưng</option>
+            <option value="OFF">Nghỉ</option>
+          </select>
+        ) : null}
       </div>
 
       {error ? <p className="mb-3 text-sm text-rose-700">{error}</p> : null}

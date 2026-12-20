@@ -7,12 +7,12 @@ const SERVICE_CODE_PATTERN = /^[A-Za-z0-9_-]{2,50}$/;
 
 function normalizeServiceCode(code) {
   if (code === undefined || code === null || String(code).trim() === "") {
-    throw new AppError("Service code is required", 400);
+    throw new AppError("Vui lòng nhập mã dịch vụ", 400);
   }
   const trimmed = String(code).trim();
   if (!SERVICE_CODE_PATTERN.test(trimmed)) {
     throw new AppError(
-      "Service code must be 2-50 characters (letters, numbers, underscore, hyphen)",
+      "Mã dịch vụ gồm 2–50 ký tự: chữ, số, dấu gạch dưới hoặc gạch ngang",
       400
     );
   }
@@ -28,7 +28,7 @@ async function assertServiceCodeAvailable(codeUpper, excludeId) {
     select: { id: true },
   });
   if (conflict) {
-    throw new AppError("Service code already exists", 409);
+    throw new AppError("Mã dịch vụ đã tồn tại, vui lòng nhập mã khác", 409);
   }
 }
 
@@ -65,7 +65,7 @@ function statusFilter(role, statusQuery) {
   if (role === "ADMIN") {
     if (!statusQuery || statusQuery === "ALL") return undefined;
     if (statusQuery === "ACTIVE" || statusQuery === "INACTIVE") return statusQuery;
-    throw new AppError("Invalid status", 400);
+    throw new AppError("Trạng thái không hợp lệ", 400);
   }
   return "ACTIVE";
 }
@@ -76,7 +76,7 @@ async function ensureCategory(categoryId) {
   });
 
   if (!category) {
-    throw new AppError("Invalid categoryId", 400);
+    throw new AppError("Mã danh mục không hợp lệ", 400);
   }
 
   return category;
@@ -95,7 +95,7 @@ async function listServices(query, role) {
 
   if (query.categoryId) {
     if (!/^[0-9a-f-]{36}$/i.test(query.categoryId)) {
-      throw new AppError("Invalid categoryId", 400);
+      throw new AppError("Mã danh mục không hợp lệ", 400);
     }
     where.categoryId = query.categoryId;
   }
@@ -113,10 +113,10 @@ async function listServices(query, role) {
   const maxPrice = query.maxPrice !== undefined && query.maxPrice !== "" ? Number(query.maxPrice) : null;
 
   if (minPrice !== null && !Number.isFinite(minPrice)) {
-    throw new AppError("Invalid minPrice", 400);
+    throw new AppError("Giá tối thiểu không hợp lệ", 400);
   }
   if (maxPrice !== null && !Number.isFinite(maxPrice)) {
-    throw new AppError("Invalid maxPrice", 400);
+    throw new AppError("Giá tối đa không hợp lệ", 400);
   }
 
   if (minPrice !== null || maxPrice !== null) {
@@ -149,11 +149,11 @@ async function getServiceById(id, role) {
   });
 
   if (!service) {
-    throw new AppError("Service not found", 404);
+    throw new AppError("Không tìm thấy dịch vụ", 404);
   }
 
   if (role !== "ADMIN" && (service.status !== "ACTIVE" || service.category.status !== "ACTIVE")) {
-    throw new AppError("Service not found", 404);
+    throw new AppError("Không tìm thấy dịch vụ", 404);
   }
 
   return serializeService(service);
@@ -200,7 +200,7 @@ async function createService(payload, actor) {
     });
   } catch (err) {
     if (err?.code === "P2002") {
-      throw new AppError("Service code already exists", 409);
+      throw new AppError("Mã dịch vụ đã tồn tại, vui lòng nhập mã khác", 409);
     }
     throw err;
   }
@@ -221,7 +221,7 @@ async function createService(payload, actor) {
 async function updateService(id, payload, actor) {
   const existing = await prisma.service.findUnique({ where: { id } });
   if (!existing) {
-    throw new AppError("Service not found", 404);
+    throw new AppError("Không tìm thấy dịch vụ", 404);
   }
 
   if (payload.categoryId) {
@@ -266,7 +266,7 @@ async function updateService(id, payload, actor) {
 async function changeServiceStatus(id, status, actor) {
   const existing = await prisma.service.findUnique({ where: { id } });
   if (!existing) {
-    throw new AppError("Service not found", 404);
+    throw new AppError("Không tìm thấy dịch vụ", 404);
   }
 
   const service = await prisma.service.update({
@@ -304,7 +304,7 @@ async function deleteService(id, actor) {
   });
 
   if (!service) {
-    throw new AppError("Service not found", 404);
+    throw new AppError("Không tìm thấy dịch vụ", 404);
   }
 
   const related =
@@ -315,7 +315,7 @@ async function deleteService(id, actor) {
 
   if (related > 0) {
     throw new AppError(
-      "Service is in use and cannot be deleted. Set status to INACTIVE instead.",
+      "Dịch vụ đang được sử dụng nên không thể xóa. Hãy chuyển sang ngưng hoạt động.",
       409
     );
   }

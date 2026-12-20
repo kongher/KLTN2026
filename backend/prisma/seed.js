@@ -210,6 +210,7 @@ async function main() {
   const [facialCategory, massageCategory, bodyCategory] = await Promise.all([
     prisma.serviceCategory.create({
       data: {
+        code: "DA-MAT",
         name: "Chăm sóc da mặt",
         description: "Các liệu trình làm sạch, dưỡng ẩm và điều trị da mặt.",
         status: "ACTIVE",
@@ -217,6 +218,7 @@ async function main() {
     }),
     prisma.serviceCategory.create({
       data: {
+        code: "MASSAGE",
         name: "Massage & thư giãn",
         description: "Các liệu trình massage giảm stress và phục hồi cơ thể.",
         status: "ACTIVE",
@@ -224,6 +226,7 @@ async function main() {
     }),
     prisma.serviceCategory.create({
       data: {
+        code: "BODY",
         name: "Chăm sóc body",
         description: "Tẩy tế bào chết, ủ trắng và chăm sóc toàn thân.",
         status: "ACTIVE",

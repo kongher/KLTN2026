@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { getPostLoginPath, useAuth } from "../contexts/AuthContext";
 import { getErrorMessage } from "../utils/getErrorMessage";
 
 type ChangeEmailDialogProps = {
@@ -6,6 +8,7 @@ type ChangeEmailDialogProps = {
   currentEmail: string;
   mode: "owner" | "admin";
   pendingNewEmail?: string | null;
+  initialStep?: "email" | "otp";
   onClose: () => void;
   onRequest: (newEmail: string) => Promise<void>;
   onVerify?: (otp: string) => Promise<void>;
@@ -17,16 +20,29 @@ export default function ChangeEmailDialog({
   currentEmail,
   mode,
   pendingNewEmail,
+  initialStep = "email",
   onClose,
   onRequest,
   onVerify,
   onResend,
 }: ChangeEmailDialogProps) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [step, setStep] = useState<"email" | "otp" | "sent">("email");
   const [newEmail, setNewEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
+
+  function closeAndLeave() {
+    onClose();
+    const historyIndex = window.history.state?.idx;
+    if (typeof historyIndex === "number" && historyIndex > 0) {
+      navigate(-1);
+      return;
+    }
+    navigate(user ? getPostLoginPath(user) : "/home");
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -34,8 +50,8 @@ export default function ChangeEmailDialog({
     setOtp("");
     setError("");
     setWorking(false);
-    setStep(mode === "owner" && pendingNewEmail ? "otp" : "email");
-  }, [open, mode, pendingNewEmail]);
+    setStep(initialStep === "otp" ? "otp" : "email");
+  }, [open, initialStep]);
 
   if (!open) return null;
 
@@ -89,11 +105,19 @@ export default function ChangeEmailDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="change-email-title"
-        className="w-full max-w-md rounded-2xl bg-spa-white p-6 shadow-lg"
+        className="relative w-full max-w-md rounded-2xl bg-spa-white p-6 shadow-lg"
       >
+        <button
+          type="button"
+          onClick={closeAndLeave}
+          aria-label="Đóng"
+          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-spa-muted transition hover:bg-spa-bg hover:text-spa-dark active:scale-95 active:bg-spa-primary/15"
+        >
+          <span className="text-xl leading-none">×</span>
+        </button>
         {step === "email" ? (
           <form onSubmit={(event) => void submitEmail(event)}>
-            <h3 id="change-email-title" className="text-xl font-semibold text-spa-dark">
+            <h3 id="change-email-title" className="pr-8 text-xl font-semibold text-spa-dark">
               Thay đổi email
             </h3>
             <p className="mt-2 text-sm leading-6 text-spa-muted">
@@ -130,14 +154,12 @@ export default function ChangeEmailDialog({
 
         {step === "otp" ? (
           <form onSubmit={(event) => void submitOtp(event)}>
-            <h3 id="change-email-title" className="text-xl font-semibold text-spa-dark">
+            <h3 id="change-email-title" className="pr-8 text-xl font-semibold text-spa-dark">
               Xác minh email
             </h3>
-            <ol className="mt-3 space-y-2 text-sm leading-6 text-spa-muted">
-              <li>Hệ thống đã kiểm tra email hợp lệ và chưa được tài khoản khác sử dụng.</li>
-              <li>Mã OTP đã được gửi đến {targetEmail}.</li>
-              <li>Nhập mã OTP nhận được. Email hiện tại được giữ đến khi mã hợp lệ.</li>
-            </ol>
+            <p className="mt-3 text-sm leading-6 text-spa-muted">
+              Mã OTP đã được gửi đến {targetEmail}.
+            </p>
             <label className="mt-4 block text-sm">
               Mã OTP
               <input
@@ -184,7 +206,7 @@ export default function ChangeEmailDialog({
 
         {step === "sent" ? (
           <div>
-            <h3 id="change-email-title" className="text-xl font-semibold text-spa-dark">
+            <h3 id="change-email-title" className="pr-8 text-xl font-semibold text-spa-dark">
               Đã gửi yêu cầu đổi email
             </h3>
             <p className="mt-3 text-sm leading-6 text-spa-muted">

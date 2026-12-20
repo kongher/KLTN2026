@@ -8,8 +8,10 @@ import {
 } from "../../services/catalogService";
 import type { CatalogStatus, ServiceCategory } from "../../types/service";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { CATALOG_STATUS_LABEL } from "../../utils/statusLabels";
 
 const emptyForm = {
+  code: "",
   name: "",
   description: "",
   status: "ACTIVE" as CatalogStatus,
@@ -47,6 +49,7 @@ export default function Categories() {
   function startEdit(category: ServiceCategory) {
     setEditingId(category.id);
     setForm({
+      code: category.code,
       name: category.name,
       description: category.description || "",
       status: category.status,
@@ -59,10 +62,19 @@ export default function Categories() {
     setError("");
     try {
       if (editingId) {
-        await updateCategory(editingId, form);
+        await updateCategory(editingId, {
+          name: form.name,
+          description: form.description,
+          status: form.status,
+        });
         setMessage("Đã cập nhật danh mục");
       } else {
-        await createCategory(form);
+        await createCategory({
+          code: form.code.trim(),
+          name: form.name,
+          description: form.description,
+          status: form.status,
+        });
         setMessage("Đã tạo danh mục");
       }
       setOpen(false);
@@ -135,6 +147,7 @@ export default function Categories() {
         <table className="min-w-full text-left text-sm">
           <thead className="text-spa-muted">
             <tr>
+              <th className="px-4 py-3">Mã</th>
               <th className="px-4 py-3">Tên</th>
               <th className="px-4 py-3">Mô tả</th>
               <th className="px-4 py-3">Số dịch vụ</th>
@@ -145,10 +158,11 @@ export default function Categories() {
           <tbody>
             {categories.map((category) => (
               <tr key={category.id} className="border-t border-black/5">
+                <td className="px-4 py-3 font-mono text-xs text-spa-muted">{category.code}</td>
                 <td className="px-4 py-3 font-medium">{category.name}</td>
                 <td className="px-4 py-3 text-spa-muted">{category.description}</td>
                 <td className="px-4 py-3">{category._count?.services ?? 0}</td>
-                <td className="px-4 py-3">{category.status}</td>
+                <td className="px-4 py-3">{CATALOG_STATUS_LABEL[category.status] || category.status}</td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={() => startEdit(category)}>
@@ -181,6 +195,22 @@ export default function Categories() {
             <h3 className="text-lg font-semibold">
               {editingId ? "Sửa danh mục" : "Thêm danh mục"}
             </h3>
+            {editingId ? null : (
+              <label className="mt-4 block text-sm">
+                Mã danh mục
+                <input
+                  className="mt-1 w-full rounded-xl border px-3 py-2 uppercase"
+                  value={form.code}
+                  onChange={(event) => setForm({ ...form, code: event.target.value })}
+                  pattern="[A-Za-z0-9_-]{2,50}"
+                  title="2–50 ký tự: chữ, số, gạch dưới, gạch ngang. Không phân biệt hoa thường."
+                  required
+                  maxLength={50}
+                  placeholder="VD: DA-MAT"
+                  autoFocus
+                />
+              </label>
+            )}
             <label className="mt-4 block text-sm">
               Tên
               <input

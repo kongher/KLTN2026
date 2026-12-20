@@ -22,22 +22,22 @@ async function authenticate(req, res, next) {
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      throw new AppError("Authentication required", 401);
+      throw new AppError("Vui lòng đăng nhập để tiếp tục", 401);
     }
 
     const token = authHeader.slice(7).trim();
     if (!token) {
-      throw new AppError("Authentication required", 401);
+      throw new AppError("Vui lòng đăng nhập để tiếp tục", 401);
     }
 
     const payload = verifyToken(token);
 
     if (payload.type && payload.type !== "access") {
-      throw new AppError("Invalid token", 401);
+      throw new AppError("Phiên đăng nhập không hợp lệ", 401);
     }
 
     if (!payload.userId || !payload.role) {
-      throw new AppError("Invalid token", 401);
+      throw new AppError("Phiên đăng nhập không hợp lệ", 401);
     }
 
     const user = await prisma.user.findUnique({
@@ -46,11 +46,11 @@ async function authenticate(req, res, next) {
     });
 
     if (!user) {
-      throw new AppError("User not found", 401);
+      throw new AppError("Không tìm thấy tài khoản", 401);
     }
 
     if (isAccountBlocked(user.status)) {
-      throw new AppError("Tài khoản đã bị khóa hãy liên hệ admin.", 403);
+      throw new AppError("Tài khoản đã bị khóa. Hãy liên hệ quản trị viên.", 403);
     }
 
     if (user.mustChangePassword && !isPasswordChangeExempt(req)) {

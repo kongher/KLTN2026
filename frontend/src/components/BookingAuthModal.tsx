@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import OtpInput from "./OtpInput";
+import RegisterSuccessPopup from "./RegisterSuccessPopup";
 import { useAuth } from "../contexts/AuthContext";
 import { resendEmailOtpRequest, type RegisterOtpPending } from "../services/authService";
 import { getErrorMessage } from "../utils/getErrorMessage";
@@ -50,12 +51,15 @@ export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAu
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [gender, setGender] = useState<"" | "MALE" | "FEMALE" | "OTHER">("");
   const [registerPassword, setRegisterPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [pending, setPending] = useState<RegisterOtpPending | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [registerSuccess, setRegisterSuccess] = useState(false);
   const [remaining, setRemaining] = useState(0);
   const [resendIn, setResendIn] = useState(0);
 
@@ -65,6 +69,8 @@ export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAu
     setName("");
     setEmail("");
     setPhone("");
+    setDateOfBirth("");
+    setGender("");
     setRegisterPassword("");
     setConfirmPassword("");
     setOtp("");
@@ -86,21 +92,24 @@ export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAu
     setName("");
     setEmail("");
     setPhone("");
+    setDateOfBirth("");
+    setGender("");
     setRegisterPassword("");
     setConfirmPassword("");
     setOtp("");
     setError("");
+    setRegisterSuccess(false);
     setFormKey((value) => value + 1);
   }, [open]);
 
   useEffect(() => {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !registerSuccess) onClose();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, registerSuccess]);
 
   useEffect(() => {
     if (!pending) return;
@@ -156,6 +165,14 @@ export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAu
       setError("Số điện thoại chưa đúng định dạng Việt Nam");
       return;
     }
+    if (!dateOfBirth) {
+      setError("Vui lòng nhập ngày sinh");
+      return;
+    }
+    if (!gender) {
+      setError("Vui lòng chọn giới tính");
+      return;
+    }
     if (
       registerPassword.length < 8 ||
       registerPassword.length > 72 ||
@@ -173,6 +190,8 @@ export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAu
         email: email.trim(),
         phone: normalizedPhone,
         password: registerPassword,
+        dateOfBirth,
+        gender,
       });
       setPending(session);
       setOtp("");
@@ -204,6 +223,8 @@ export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAu
         setError("Chỉ tài khoản khách hàng mới hoàn tất được đặt lịch.");
         return;
       }
+      setRegisterSuccess(true);
+      await new Promise((resolve) => window.setTimeout(resolve, 2000));
       await finishAsCustomer();
     } catch (err) {
       setError(getErrorMessage(err, "Xác thực thất bại"));
@@ -365,6 +386,34 @@ export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAu
               />
             </label>
             <label className="block text-sm text-spa-dark">
+              Ngày sinh
+              <input
+                type="date"
+                className={fieldClass}
+                name="lumina-booking-signup-dob"
+                value={dateOfBirth}
+                onChange={(event) => setDateOfBirth(event.target.value)}
+                max={new Date().toISOString().slice(0, 10)}
+                autoComplete="off"
+                required
+              />
+            </label>
+            <label className="block text-sm text-spa-dark">
+              Giới tính
+              <select
+                className={fieldClass}
+                name="lumina-booking-signup-gender"
+                value={gender}
+                onChange={(event) => setGender(event.target.value as "" | "MALE" | "FEMALE" | "OTHER")}
+                required
+              >
+                <option value="">Chọn giới tính</option>
+                <option value="MALE">Nam</option>
+                <option value="FEMALE">Nữ</option>
+                <option value="OTHER">Khác</option>
+              </select>
+            </label>
+            <label className="block text-sm text-spa-dark">
               Mật khẩu
               <EmptyField
                 type="password"
@@ -449,6 +498,7 @@ export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAu
           </form>
         ) : null}
       </div>
+      <RegisterSuccessPopup open={registerSuccess} />
     </div>
   );
 }

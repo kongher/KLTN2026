@@ -8,6 +8,7 @@ import ScheduleEditorDrawer, {
   type ScheduleEditorForm,
 } from "../../components/ScheduleEditorDrawer";
 import { SpaDateField } from "../../components/SpaDateTimeField";
+import WeekNavigator from "../../components/WeekNavigator";
 import {
   changeScheduleStatus,
   createRepeatingSchedules,
@@ -195,6 +196,7 @@ export default function StaffSchedulePage() {
   const [page, setPage] = useState(1);
   const [view, setView] = useState<ViewMode>("list");
   const [weekStart, setWeekStart] = useState(() => startOfWeek(todayIso()));
+  const [selectedDate, setSelectedDate] = useState(() => todayIso());
   const [form, setForm] = useState(createEmptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -217,6 +219,24 @@ export default function StaffSchedulePage() {
     () => Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)),
     [weekStart]
   );
+  const visibleStatuses = new Set(schedules.map((schedule) => schedule.status));
+  const showStatusFilter = status !== "ALL" || visibleStatuses.size !== 1;
+
+  function jumpToWeek(nextWeekStart: string) {
+    const currentToday = todayIso();
+    const weekEnd = addDays(nextWeekStart, 6);
+    setWeekStart(nextWeekStart);
+    setSelectedDate(
+      currentToday >= nextWeekStart && currentToday <= weekEnd ? currentToday : nextWeekStart
+    );
+  }
+
+  function pickDate(iso: string) {
+    if (!iso) return;
+    const day = iso.slice(0, 10);
+    setSelectedDate(day);
+    setWeekStart(startOfWeek(day));
+  }
 
   async function load() {
     if (!staffId) return;
@@ -587,7 +607,7 @@ export default function StaffSchedulePage() {
               view === "week" ? "bg-spa-primary text-white" : "text-spa-muted"
             }`}
           >
-            Dạng Lịch tuần
+            Theo tuần
           </button>
           <button
             type="button"
@@ -596,36 +616,21 @@ export default function StaffSchedulePage() {
               view === "list" ? "bg-spa-primary text-white" : "text-spa-muted"
             }`}
           >
-            Dạng Danh sách
+            Danh sách
           </button>
         </div>
         {view === "week" ? (
-          <div className="flex items-center gap-2 text-sm">
-            <button
-              type="button"
-              className="rounded-full border bg-spa-white px-3 py-2"
-              onClick={() => setWeekStart((current) => addDays(current, -7))}
-            >
-              Tuần trước
-            </button>
-            <span className="min-w-72 text-center text-spa-dark">
-              {formatDateWithWeekday(weekStart)} – {formatDateWithWeekday(addDays(weekStart, 6))}
-            </span>
-            <button
-              type="button"
-              className="rounded-full border bg-spa-white px-3 py-2"
-              onClick={() => setWeekStart((current) => addDays(current, 7))}
-            >
-              Tuần sau
-            </button>
-            <button
-              type="button"
-              className="rounded-full border bg-spa-white px-3 py-2"
-              onClick={() => setWeekStart(startOfWeek(todayIso()))}
-            >
-              Tuần này
-            </button>
-          </div>
+          <WeekNavigator
+            weekStart={weekStart}
+            selectedDate={selectedDate}
+            onJumpWeek={jumpToWeek}
+            onToday={() => {
+              const current = todayIso();
+              setSelectedDate(current);
+              setWeekStart(startOfWeek(current));
+            }}
+            onPickDate={pickDate}
+          />
         ) : (
           <>
             <SpaDateField
@@ -650,19 +655,21 @@ export default function StaffSchedulePage() {
             />
           </>
         )}
-        <select
-          value={status}
-          onChange={(event) => {
-            setStatus(event.target.value as "ALL" | ScheduleStatus);
-            setPage(1);
-          }}
-          className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
-        >
-          <option value="ALL">Tất cả trạng thái</option>
-          <option value="AVAILABLE">Sẵn sàng</option>
-          <option value="UNAVAILABLE">Tạm ngưng</option>
-          <option value="OFF">Nghỉ</option>
-        </select>
+        {showStatusFilter ? (
+          <select
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value as "ALL" | ScheduleStatus);
+              setPage(1);
+            }}
+            className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
+          >
+            <option value="ALL">Tất cả trạng thái</option>
+            <option value="AVAILABLE">Sẵn sàng</option>
+            <option value="UNAVAILABLE">Tạm ngưng</option>
+            <option value="OFF">Nghỉ</option>
+          </select>
+        ) : null}
       </div>
 
       {error ? <p className="mb-3 text-sm text-rose-700">{error}</p> : null}

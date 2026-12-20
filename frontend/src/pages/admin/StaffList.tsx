@@ -87,7 +87,7 @@ export default function StaffList() {
         <table className="min-w-full text-left text-sm">
           <thead className="border-b border-black/5 text-spa-muted">
             <tr>
-              <th className="px-4 py-3">Avatar</th>
+              <th className="px-4 py-3">Ảnh đại diện</th>
               <th className="px-4 py-3">Tên</th>
               <th className="px-4 py-3">Email</th>
               <th className="px-4 py-3">SĐT</th>

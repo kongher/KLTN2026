@@ -4,6 +4,7 @@ import ImageUpload from "../../components/ImageUpload";
 import { createService, fetchCategories, fetchService, updateService } from "../../services/catalogService";
 import type { CatalogStatus, ServiceCategory } from "../../types/service";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { CATALOG_STATUS_LABEL } from "../../utils/statusLabels";
 
 export default function ServiceForm() {
   const { id } = useParams();
@@ -96,7 +97,6 @@ export default function ServiceForm() {
             placeholder="VD: MASS001"
           />
           <span className="mt-1 block text-xs text-spa-muted">
-            Bắt buộc, không trùng (không phân biệt hoa/thường). Đổi tên dịch vụ không tự đổi mã.
           </span>
         </label>
         <label className="block text-sm">
@@ -152,7 +152,7 @@ export default function ServiceForm() {
             <option value="">Chọn danh mục</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
-                {category.name} ({category.status})
+                {category.name} ({CATALOG_STATUS_LABEL[category.status] || category.status})
               </option>
             ))}
           </select>
@@ -170,8 +170,8 @@ export default function ServiceForm() {
             value={status}
             onChange={(event) => setStatus(event.target.value as CatalogStatus)}
           >
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="INACTIVE">INACTIVE</option>
+            <option value="ACTIVE">Đang hoạt động</option>
+            <option value="INACTIVE">Ngưng hoạt động</option>
           </select>
         </label>
         <div className="flex gap-3 pt-2">

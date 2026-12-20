@@ -1,7 +1,9 @@
 const express = require("express");
 const staffController = require("../controllers/staffController");
+const statsController = require("../controllers/statsController");
 const scheduleController = require("../controllers/scheduleController");
 const staffValidator = require("../validators/staffValidator");
+const paymentValidator = require("../validators/paymentValidator");
 const scheduleValidator = require("../validators/scheduleValidator");
 const authenticate = require("../middlewares/authenticate");
 const authorizeRole = require("../middlewares/authorizeRole");
@@ -9,6 +11,13 @@ const authorizeRole = require("../middlewares/authorizeRole");
 const router = express.Router();
 
 router.get("/profile", authenticate, authorizeRole("STAFF"), staffController.getProfile);
+router.get(
+  "/stats",
+  authenticate,
+  authorizeRole("STAFF"),
+  paymentValidator.listQuery,
+  statsController.staffStats
+);
 router.put(
   "/profile",
   authenticate,

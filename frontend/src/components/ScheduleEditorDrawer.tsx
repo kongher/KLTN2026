@@ -125,7 +125,6 @@ export default function ScheduleEditorDrawer({
                 value={form.repeatTo}
                 onChange={(repeatTo) => onChange({ ...form, repeatTo })}
               />
-              <p className="text-xs text-spa-muted">Chỉ chọn được từ hôm nay trở đi.</p>
               <div>
                 <p className="text-sm">Các thứ trong tuần</p>
                 <div className="mt-2 flex flex-wrap gap-2">

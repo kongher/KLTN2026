@@ -28,8 +28,11 @@ type AuthContextValue = {
     email: string;
     phone: string;
     password: string;
+    dateOfBirth: string;
+    gender: "MALE" | "FEMALE" | "OTHER";
   }) => Promise<RegisterOtpPending>;
   verifyEmailOtp: (payload: { email: string; otp: string }) => Promise<AuthUser>;
+  acceptSession: (user: AuthUser) => void;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   setUser: (user: ProfileUser | AuthUser | null) => void;
@@ -120,16 +123,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: string;
       phone: string;
       password: string;
+      dateOfBirth: string;
+      gender: "MALE" | "FEMALE" | "OTHER";
     }) => registerRequest(payload),
     []
   );
 
+  const acceptSession = useCallback((nextUser: AuthUser) => {
+    setUser(nextUser);
+    setToken(getStoredToken());
+  }, []);
+
   const verifyEmailOtp = useCallback(async (payload: { email: string; otp: string }) => {
     const data = await verifyEmailOtpRequest(payload);
-    setUser(data.user);
-    setToken(getStoredToken());
+    acceptSession(data.user);
     return data.user;
-  }, []);
+  }, [acceptSession]);
 
   const logout = useCallback(async () => {
     await logoutRequest();
@@ -145,11 +154,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       verifyEmailOtp,
+      acceptSession,
       logout,
       refreshUser,
       setUser,
     }),
-    [user, token, loading, login, register, verifyEmailOtp, logout, refreshUser]
+    [user, token, loading, login, register, verifyEmailOtp, acceptSession, logout, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

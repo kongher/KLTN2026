@@ -28,7 +28,7 @@ function validateSlides(slides: HomeBannerSlide[]) {
   const orders = new Set<number>();
   for (const slide of slides) {
     if (!slide.image.trim()) {
-      return "Mỗi banner phải có ảnh.";
+      return "Mỗi ảnh bìa phải có ảnh.";
     }
     if (!Number.isInteger(slide.sortOrder) || slide.sortOrder < 1) {
       return "Số thứ tự phải là số nguyên dương.";
@@ -48,7 +48,7 @@ function validateDraft(
   editingId?: string
 ) {
   if (!image.trim()) {
-    return "Vui lòng upload ảnh banner.";
+    return "Vui lòng tải ảnh bìa lên.";
   }
   if (!Number.isInteger(sortOrder) || sortOrder < 1) {
     return "Số thứ tự phải là số nguyên dương.";
@@ -125,7 +125,7 @@ function BannerFormModal({
           </label>
 
           <ImageUpload
-            label="Ảnh banner"
+            label="Ảnh bìa"
             value={image}
             folder="spa-home/banners"
             previewHeightClass="h-52 sm:h-56"
@@ -203,7 +203,7 @@ export default function AdminBannerSettings() {
 
   function openAddModal() {
     if (slides.length >= 12) {
-      setError("Tối đa 12 ảnh banner.");
+      setError("Tối đa 12 ảnh bìa.");
       return;
     }
     setError("");
@@ -249,10 +249,10 @@ export default function AdminBannerSettings() {
     setMessage("");
     try {
       await persistSlides(next);
-      setMessage("Đã thêm banner.");
+      setMessage("Đã thêm ảnh bìa.");
       closeModals();
     } catch (err) {
-      setModalError(getErrorMessage(err, "Không lưu được banner"));
+      setModalError(getErrorMessage(err, "Không lưu được ảnh bìa"));
     } finally {
       setSaving(false);
     }
@@ -276,10 +276,10 @@ export default function AdminBannerSettings() {
     setMessage("");
     try {
       await persistSlides(next);
-      setMessage("Đã cập nhật banner.");
+      setMessage("Đã cập nhật ảnh bìa.");
       closeModals();
     } catch (err) {
-      setModalError(getErrorMessage(err, "Không lưu được banner"));
+      setModalError(getErrorMessage(err, "Không lưu được ảnh bìa"));
     } finally {
       setSaving(false);
     }
@@ -292,9 +292,9 @@ export default function AdminBannerSettings() {
     setMessage("");
     try {
       await persistSlides(next);
-      setMessage("Đã xóa banner.");
+      setMessage("Đã xóa ảnh bìa.");
     } catch (err) {
-      setError(getErrorMessage(err, "Không xóa được banner"));
+      setError(getErrorMessage(err, "Không xóa được ảnh bìa"));
     } finally {
       setDeletingId(null);
     }
@@ -305,9 +305,9 @@ export default function AdminBannerSettings() {
       <div className="space-y-6">
         <div className="rounded-2xl bg-spa-white p-6 shadow-sm">
           <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Cài đặt trang chủ</p>
-          <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Banner</h2>
+          <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Ảnh bìa</h2>
           <p className="mt-2 max-w-2xl text-sm text-spa-muted">
-            Slideshow đầu trang, khẩu hiệu và ảnh hero dự phòng khi chưa có slideshow.
+            Trình chiếu ảnh đầu trang, khẩu hiệu và ảnh dự phòng khi chưa có trình chiếu.
           </p>
         </div>
 
@@ -317,9 +317,9 @@ export default function AdminBannerSettings() {
         {heroForm.error ? <p className="text-sm text-rose-700">{heroForm.error}</p> : null}
 
         <section className="rounded-2xl bg-spa-white p-6 shadow-sm">
-          <h3 className="text-lg font-semibold text-spa-dark">Nội dung hero (phần mở đầu)</h3>
+          <h3 className="text-lg font-semibold text-spa-dark">Nội dung phần mở đầu</h3>
           <p className="mt-2 text-sm text-spa-muted">
-            Khi có slideshow banner, ảnh chạy tự động; khẩu hiệu và mô tả vẫn hiển thị trên hero.
+            Khi có trình chiếu ảnh bìa, ảnh chạy tự động; khẩu hiệu và mô tả vẫn hiển thị ở phần mở đầu.
           </p>
           <div className="mt-4 grid gap-4">
             <AdminSettingsField label="Khẩu hiệu">
@@ -338,12 +338,12 @@ export default function AdminBannerSettings() {
               />
             </AdminSettingsField>
             <ImageUpload
-              label="Ảnh hero (khi chưa dùng slideshow)"
+              label="Ảnh phần mở đầu (khi chưa dùng trình chiếu)"
               value={heroForm.form.heroImage}
               folder="spa-home"
               onChange={(url) => heroForm.patch("heroImage", url)}
             />
-            <AdminSettingsField label="Video hero (URL, để trống nếu chỉ dùng ảnh)">
+            <AdminSettingsField label="Video phần mở đầu (đường dẫn, để trống nếu chỉ dùng ảnh)">
               <input
                 className={homeSettingsInputClass}
                 value={heroForm.form.heroVideo}
@@ -358,7 +358,7 @@ export default function AdminBannerSettings() {
               onClick={() => void heroForm.saveForm()}
               className="rounded-full bg-spa-primary px-5 py-2.5 text-sm text-white hover:bg-spa-dark disabled:opacity-60"
             >
-              {heroForm.saving ? "Đang lưu..." : "Lưu nội dung hero"}
+              {heroForm.saving ? "Đang lưu..." : "Lưu nội dung phần mở đầu"}
             </button>
           </div>
         </section>
@@ -370,14 +370,14 @@ export default function AdminBannerSettings() {
             disabled={saving || deletingId !== null}
             className="rounded-full border px-5 py-2.5 text-sm hover:bg-spa-bg disabled:opacity-60"
           >
-            Thêm ảnh banner
+            Thêm ảnh bìa
           </button>
         </div>
 
         <div className="space-y-4">
           {slides.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-black/10 bg-spa-white p-8 text-center text-sm text-spa-muted">
-              Chưa có ảnh banner. Bấm &quot;Thêm ảnh banner&quot; để bắt đầu.
+              Chưa có ảnh bìa. Bấm &quot;Thêm ảnh bìa&quot; để bắt đầu.
             </p>
           ) : (
             previewSorted.map((slide) => (
@@ -427,11 +427,11 @@ export default function AdminBannerSettings() {
 
       <BannerFormModal
         open={addModalOpen}
-        title="Thêm ảnh banner"
+        title="Thêm ảnh bìa"
         sortOrder={draftSortOrder}
         image={draftImage}
         saving={modalBusy}
-        confirmLabel="Thêm banner"
+        confirmLabel="Thêm ảnh bìa"
         modalError={modalError}
         onSortOrderChange={setDraftSortOrder}
         onImageChange={setDraftImage}
@@ -441,7 +441,7 @@ export default function AdminBannerSettings() {
 
       <BannerFormModal
         open={editModalOpen}
-        title="Sửa ảnh banner"
+        title="Sửa ảnh bìa"
         sortOrder={draftSortOrder}
         image={draftImage}
         saving={modalBusy}

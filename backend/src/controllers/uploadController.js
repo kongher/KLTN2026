@@ -8,7 +8,7 @@ const uploadImage = asyncHandler(async (req, res) => {
     : "spa-management";
 
   const data = await uploadImageFile(req.file, folder);
-  return success(res, "Image uploaded", data, 201);
+  return success(res, "Đã tải ảnh lên", data, 201);
 });
 
 module.exports = {

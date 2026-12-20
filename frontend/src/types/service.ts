@@ -2,6 +2,7 @@ export type CatalogStatus = "ACTIVE" | "INACTIVE";
 
 export type ServiceCategory = {
   id: string;
+  code: string;
   name: string;
   description: string | null;
   status: CatalogStatus;

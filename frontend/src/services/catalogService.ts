@@ -32,6 +32,7 @@ export async function fetchCategory(id: string) {
 }
 
 export async function createCategory(payload: {
+  code: string;
   name: string;
   description?: string;
   status?: string;

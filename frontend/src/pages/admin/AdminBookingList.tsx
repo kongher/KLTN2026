@@ -70,7 +70,7 @@ export default function AdminBookingList() {
   return (
     <section>
       <div className="mb-6">
-        <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Booking</p>
+        <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Lịch hẹn</p>
         <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Theo dõi Lịch hẹn</h2>
       </div>
 

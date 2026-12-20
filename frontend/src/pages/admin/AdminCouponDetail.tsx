@@ -9,6 +9,12 @@ import type { AdminCoupon, CouponRecipient } from "../../types/coupon";
 import type { Pagination } from "../../types/service";
 import { formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import {
+  BOOKING_STATUS_LABEL,
+  CUSTOMER_COUPON_STATUS_LABEL,
+  EMAIL_SEND_STATUS_LABEL,
+} from "../../utils/statusLabels";
+import type { BookingStatus } from "../../types/booking";
 
 export default function AdminCouponDetail() {
   const { id = "" } = useParams();
@@ -113,7 +119,7 @@ export default function AdminCouponDetail() {
               <th className="px-4 py-3">Email</th>
               <th className="px-4 py-3">Trạng thái mã</th>
               <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Booking</th>
+              <th className="px-4 py-3">Lịch hẹn</th>
             </tr>
           </thead>
           <tbody>
@@ -121,7 +127,7 @@ export default function AdminCouponDetail() {
               <tr key={row.id} className="border-b border-black/5">
                 <td className="px-4 py-3">{row.customer.name}</td>
                 <td className="px-4 py-3 text-spa-muted">{row.customer.email}</td>
-                <td className="px-4 py-3">{row.status}</td>
+                <td className="px-4 py-3">{CUSTOMER_COUPON_STATUS_LABEL[row.status] || row.status}</td>
                 <td className="px-4 py-3">
                   <span
                     className={
@@ -132,10 +138,10 @@ export default function AdminCouponDetail() {
                           : "text-spa-muted"
                     }
                   >
-                    {row.emailStatus}
+                    {EMAIL_SEND_STATUS_LABEL[row.emailStatus] || row.emailStatus}
                   </span>
                 </td>
-                <td className="px-4 py-3">{row.booking ? `${row.booking.status}` : "—"}</td>
+                <td className="px-4 py-3">{row.booking ? BOOKING_STATUS_LABEL[row.booking.status as BookingStatus] || row.booking.status : "—"}</td>
               </tr>
             ))}
           </tbody>

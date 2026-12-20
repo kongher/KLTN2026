@@ -112,7 +112,7 @@ export default function MyBookings() {
 
   useEffect(() => {
     if (searchParams.get("booked") !== "1") return;
-    setMessage("Đặt lịch thành công. Bạn sẽ thanh toán tại quầy sau khi hoàn thành dịch vụ.");
+    setMessage("Đặt lịch thành công.");
     const next = new URLSearchParams(searchParams);
     next.delete("booked");
     setSearchParams(next, { replace: true });

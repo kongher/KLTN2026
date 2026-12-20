@@ -2,9 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthCard from "../../components/AuthCard";
 import OtpInput from "../../components/OtpInput";
+import RegisterSuccessPopup from "../../components/RegisterSuccessPopup";
 import { useAuth } from "../../contexts/AuthContext";
 import { resolveAuthRedirect } from "../../utils/pendingBooking";
-import { resendEmailOtpRequest, type RegisterOtpPending } from "../../services/authService";
+import {
+  resendEmailOtpRequest,
+  verifyEmailOtpRequest,
+  type RegisterOtpPending,
+} from "../../services/authService";
+import type { AuthUser } from "../../types/auth";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 
 type VerifyEmailOtpProps = {
@@ -34,12 +40,13 @@ export default function VerifyEmailOtp({
   onBack,
   onSessionUpdate,
 }: VerifyEmailOtpProps) {
-  const { verifyEmailOtp } = useAuth();
+  const { acceptSession } = useAuth();
   const navigate = useNavigate();
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [verifiedUser, setVerifiedUser] = useState<AuthUser | null>(null);
   const [resending, setResending] = useState(false);
   const [expiresAt, setExpiresAt] = useState(pending.expiresAt);
   const [resendAvailableAt, setResendAvailableAt] = useState(pending.resendAvailableAt);
@@ -59,10 +66,19 @@ export default function VerifyEmailOtp({
   }, [expiresAt, resendAvailableAt]);
 
   useEffect(() => {
-    if (remaining === 0) {
+    if (remaining === 0 && !verifiedUser) {
       onExpired();
     }
-  }, [remaining, onExpired]);
+  }, [remaining, onExpired, verifiedUser]);
+
+  useEffect(() => {
+    if (!verifiedUser) return;
+    const timer = window.setTimeout(() => {
+      acceptSession(verifiedUser);
+      navigate(resolveAuthRedirect(verifiedUser), { replace: true });
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [verifiedUser, acceptSession, navigate]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -81,11 +97,10 @@ export default function VerifyEmailOtp({
 
     setSubmitting(true);
     try {
-      const user = await verifyEmailOtp({ email, otp });
-      navigate(resolveAuthRedirect(user), { replace: true });
+      const data = await verifyEmailOtpRequest({ email, otp });
+      setVerifiedUser(data.user);
     } catch (err) {
       setError(getErrorMessage(err, "Xác thực thất bại"));
-    } finally {
       setSubmitting(false);
     }
   }
@@ -110,8 +125,10 @@ export default function VerifyEmailOtp({
   }
 
   const expired = remaining <= 0;
+  const locked = submitting || expired || Boolean(verifiedUser);
 
   return (
+    <>
     <AuthCard
       title="Xác thực Email"
       subtitle={`Mã gồm 6 chữ số đã được gửi tới ${maskedEmail}.`}
@@ -135,11 +152,11 @@ export default function VerifyEmailOtp({
           )}
         </div>
 
-        <OtpInput value={otp} onChange={setOtp} disabled={submitting || expired} />
+        <OtpInput value={otp} onChange={setOtp} disabled={locked} />
 
         <button
           type="submit"
-          disabled={submitting || expired || otp.length !== 6}
+          disabled={locked || otp.length !== 6}
           className="w-full rounded-lg bg-[#C9A46C] py-2.5 font-medium text-white hover:bg-[#b8935b] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? "Đang xác thực..." : "Xác nhận"}
@@ -148,7 +165,7 @@ export default function VerifyEmailOtp({
         <div className="flex flex-col gap-3 text-center text-sm">
           <button
             type="button"
-            disabled={resending || resendIn > 0 || expired}
+            disabled={resending || resendIn > 0 || expired || Boolean(verifiedUser)}
             onClick={() => void handleResend()}
             className="text-[#C9A46C] hover:underline disabled:cursor-not-allowed disabled:text-stone-400"
           >
@@ -158,7 +175,12 @@ export default function VerifyEmailOtp({
                 ? `Gửi lại mã sau ${resendIn}s`
                 : "Gửi lại mã OTP"}
           </button>
-          <button type="button" onClick={onBack} className="text-stone-600 hover:underline">
+          <button
+            type="button"
+            onClick={onBack}
+            disabled={Boolean(verifiedUser)}
+            className="text-stone-600 hover:underline disabled:cursor-not-allowed disabled:text-stone-400"
+          >
             Quay lại đăng ký
           </button>
         </div>
@@ -171,5 +193,7 @@ export default function VerifyEmailOtp({
         </Link>
       </p>
     </AuthCard>
+    <RegisterSuccessPopup open={Boolean(verifiedUser)} />
+    </>
   );
 }

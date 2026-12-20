@@ -13,8 +13,14 @@ export default function StaffServiceAssignment() {
   const [selected, setSelected] = useState<string[]>([]);
   const [inactiveAssigned, setInactiveAssigned] = useState<StaffMember["services"]>([]);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!saved) return;
+    const timer = window.setTimeout(() => setSaved(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [saved]);
 
   useEffect(() => {
     if (!id) return;
@@ -56,7 +62,7 @@ export default function StaffServiceAssignment() {
       const updated = await assignStaffServices(id, selected);
       setInactiveAssigned(updated.filter((service) => service.status !== "ACTIVE"));
       setSelected(updated.filter((service) => service.status === "ACTIVE").map((service) => service.id));
-      setMessage("Đã cập nhật dịch vụ cho nhân viên");
+      setSaved(true);
     } catch (err) {
       setError(getErrorMessage(err, "Không lưu được phân công"));
     } finally {
@@ -71,15 +77,10 @@ export default function StaffServiceAssignment() {
         <h2 className="mt-1 text-2xl font-semibold text-spa-dark">
           Dịch vụ của {staff?.name || "nhân viên"}
         </h2>
-        <p className="mt-2 text-sm text-spa-muted">
-          Một nhân viên có thể phụ trách nhiều dịch vụ. Khách đặt lịch chỉ thấy nhân viên đang hoạt
-          động và được phân công dịch vụ đã chọn.
-        </p>
       </div>
 
       <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
         {error ? <p className="text-sm text-rose-700">{error}</p> : null}
-        {message ? <p className="text-sm text-spa-primary">{message}</p> : null}
 
         {inactiveAssigned.length > 0 ? (
           <p className="rounded-xl border border-black/10 bg-spa-bg px-3 py-2 text-xs text-spa-muted">
@@ -125,6 +126,20 @@ export default function StaffServiceAssignment() {
           </Link>
         </div>
       </form>
+      {saved ? (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="staff-assignment-success-title"
+            className="w-full max-w-sm rounded-2xl bg-white px-6 py-7 text-center shadow-lg"
+          >
+            <p id="staff-assignment-success-title" className="text-base font-medium text-stone-900">
+              Bạn đã lưu phân công thành công.
+            </p>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

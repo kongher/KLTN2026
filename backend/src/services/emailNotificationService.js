@@ -70,7 +70,7 @@ async function resolveRecipients({ targetType, userIds = [], category }) {
   }
 
   if (!Array.isArray(userIds) || userIds.length === 0) {
-    throw new AppError("At least one recipient is required", 400);
+    throw new AppError("Vui lòng chọn ít nhất một người nhận", 400);
   }
 
   const users = await prisma.user.findMany({
@@ -83,7 +83,7 @@ async function resolveRecipients({ targetType, userIds = [], category }) {
   });
 
   if (users.length === 0) {
-    throw new AppError("No valid recipients found", 400);
+    throw new AppError("Không có người nhận phù hợp", 400);
   }
 
   return users;
@@ -118,10 +118,9 @@ async function sendToRecipients(notification, recipients) {
           });
           success += 1;
         } catch (error) {
-          const message =
-            error?.message && error.message.length < 500
-              ? error.message
-              : "Send failed";
+          const detail = typeof error?.message === "string" ? error.message : "";
+          const vietnamese = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(detail);
+          const message = vietnamese && detail.length < 500 ? detail : "Gửi thất bại";
           await prisma.emailNotificationRecipient.update({
             where: { id: recipient.id },
             data: {
@@ -159,17 +158,17 @@ async function createAndSend(adminUserId, payload) {
   const { title, content, targetType, category, userIds } = payload;
 
   if (!TARGET_TYPES.has(targetType)) {
-    throw new AppError("Invalid target type", 400);
+    throw new AppError("Đối tượng nhận thông báo không hợp lệ", 400);
   }
   const categoryValue = CATEGORIES.has(category) ? category : "OPERATIONAL";
 
   const titleTrimmed = String(title || "").trim();
   const contentTrimmed = String(content || "").trim();
   if (titleTrimmed.length < 2 || titleTrimmed.length > 200) {
-    throw new AppError("Title must be 2-200 characters", 400);
+    throw new AppError("Tiêu đề phải từ 2 đến 200 ký tự", 400);
   }
   if (contentTrimmed.length < 2 || contentTrimmed.length > 5000) {
-    throw new AppError("Content must be 2-5000 characters", 400);
+    throw new AppError("Nội dung phải từ 2 đến 5000 ký tự", 400);
   }
 
   const users = await resolveRecipients({
@@ -260,7 +259,7 @@ async function getNotificationById(id) {
   });
 
   if (!row) {
-    throw new AppError("Notification not found", 404);
+    throw new AppError("Không tìm thấy thông báo", 404);
   }
 
   return serializeNotification(row);
@@ -271,7 +270,7 @@ async function listRecipients(notificationId, query = {}) {
     where: { id: notificationId },
   });
   if (!notification) {
-    throw new AppError("Notification not found", 404);
+    throw new AppError("Không tìm thấy thông báo", 404);
   }
 
   const { page, limit, skip } = parsePagination(query);
@@ -323,7 +322,7 @@ async function retryFailed(notificationId) {
     where: { id: notificationId },
   });
   if (!notification) {
-    throw new AppError("Notification not found", 404);
+    throw new AppError("Không tìm thấy thông báo", 404);
   }
 
   const failedRecipients = await prisma.emailNotificationRecipient.findMany({
@@ -332,7 +331,7 @@ async function retryFailed(notificationId) {
   });
 
   if (failedRecipients.length === 0) {
-    throw new AppError("No failed recipients to retry", 400);
+    throw new AppError("Không có người nhận thất bại để gửi lại", 400);
   }
 
   await sendToRecipients(notification, failedRecipients);

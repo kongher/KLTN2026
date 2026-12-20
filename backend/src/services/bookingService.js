@@ -17,6 +17,21 @@ const { allocateBookingCode } = require("./bookingCodeService");
 
 const ACTIVE_BOOKING_STATUSES = ["PENDING_PAYMENT", "PENDING", "CONFIRMED", "IN_PROGRESS"];
 
+const BOOKING_STATUS_LABEL = {
+  PENDING_PAYMENT: "chờ chọn thanh toán",
+  PENDING: "chờ xác nhận",
+  CONFIRMED: "đã xác nhận",
+  IN_PROGRESS: "đang thực hiện",
+  COMPLETED: "hoàn thành",
+  CANCELLED: "đã hủy",
+  REJECTED: "từ chối",
+  NO_SHOW: "khách không đến",
+};
+
+function bookingStatusLabel(status) {
+  return BOOKING_STATUS_LABEL[status] || "không xác định";
+}
+
 function normalizeTime(value) {
   const trimmed = String(value).trim();
   return trimmed.length === 5 ? `${trimmed}:00` : trimmed;
@@ -36,7 +51,7 @@ function minutesToTime(total) {
 function parseDateOnly(value) {
   const date = new Date(`${String(value).trim()}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime())) {
-    throw new AppError("Invalid date", 400);
+    throw new AppError("Ngày không hợp lệ", 400);
   }
   return date;
 }
@@ -177,7 +192,7 @@ function normalizeCancelReason(value, { required }) {
   }
 
   if (typeof value !== "string") {
-    throw new AppError("cancelReason must be a string", 400);
+    throw new AppError("Lý do hủy không hợp lệ", 400);
   }
 
   const reason = value.trim();
@@ -222,7 +237,7 @@ async function findCustomerByUserId(userId) {
   });
 
   if (!customer) {
-    throw new AppError("Customer profile not found", 404);
+    throw new AppError("Không tìm thấy hồ sơ khách hàng", 404);
   }
 
   return customer;
@@ -235,7 +250,7 @@ async function getActiveService(serviceId) {
   });
 
   if (!service || service.status !== "ACTIVE" || service.category.status !== "ACTIVE") {
-    throw new AppError("Service is not available", 400);
+    throw new AppError("Dịch vụ hiện không khả dụng", 400);
   }
 
   return service;
@@ -254,11 +269,11 @@ async function getActiveStaffForService(staffId, serviceId) {
   });
 
   if (!staff || staff.status !== "ACTIVE" || staff.user.status !== "ACTIVE") {
-    throw new AppError("Staff is not available", 400);
+    throw new AppError("Nhân viên hiện không khả dụng", 400);
   }
 
   if (staff.staffServices.length === 0) {
-    throw new AppError("Staff cannot perform this service", 400);
+    throw new AppError("Nhân viên không được phân công dịch vụ này", 400);
   }
 
   return staff;
@@ -281,7 +296,7 @@ async function assertNoBookingOverlap({ staffId, bookingDate, startTime, endTime
 
   if (overlapping) {
     throw new AppError(
-      `Time slot overlaps with existing booking ${overlapping.startTime.slice(0, 5)}-${overlapping.endTime.slice(0, 5)}`,
+      `Khung giờ bị trùng với lịch đã có ${overlapping.startTime.slice(0, 5)}-${overlapping.endTime.slice(0, 5)}`,
       409
     );
   }
@@ -295,7 +310,7 @@ async function listBookings(query, actor) {
     const customer = await findCustomerByUserId(actor.userId);
     where.customerId = customer.id;
   } else {
-    throw new AppError("Forbidden: insufficient permissions", 403);
+    throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
   }
 
   if (query.status && query.status !== "ALL") {
@@ -337,16 +352,16 @@ async function getBookingById(id, actor) {
   });
 
   if (!booking) {
-    throw new AppError("Booking not found", 404);
+    throw new AppError("Không tìm thấy lịch hẹn", 404);
   }
 
   if (actor.role === "CUSTOMER") {
     const customer = await findCustomerByUserId(actor.userId);
     if (booking.customerId !== customer.id) {
-      throw new AppError("Forbidden: insufficient permissions", 403);
+      throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
     }
   } else {
-    throw new AppError("Forbidden: insufficient permissions", 403);
+    throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
   }
 
   return serializeBooking(booking);
@@ -470,12 +485,12 @@ async function createBooking(userId, payload) {
   const endTime = minutesToTime(toMinutes(startTime) + service.duration);
 
   if (isPastBooking(bookingDate, startTime)) {
-    throw new AppError("Cannot book a time in the past", 400);
+    throw new AppError("Không thể đặt khung giờ đã qua", 400);
   }
 
   const working = await isStaffWorking(payload.staffId, bookingDate, startTime, endTime);
   if (!working) {
-    throw new AppError("Selected time is outside staff working hours", 400);
+    throw new AppError("Khung giờ nằm ngoài ca làm việc của nhân viên", 400);
   }
 
   await assertNoBookingOverlap({
@@ -492,7 +507,7 @@ async function createBooking(userId, payload) {
 
     if (payload.customerCouponId) {
       if (payload.voucherId) {
-        throw new AppError("Use either customerCouponId or voucherId, not both", 400);
+        throw new AppError("Chỉ chọn một mã giảm giá", 400);
       }
       const reserved = await couponService.reserveCouponForBooking(
         tx,
@@ -508,7 +523,7 @@ async function createBooking(userId, payload) {
         where: { id: payload.voucherId },
       });
       if (!voucher || voucher.status !== "ACTIVE" || voucher.isPersonalized) {
-        throw new AppError("Voucher is not available", 400);
+        throw new AppError("Mã giảm giá không còn khả dụng", 400);
       }
       voucherId = voucher.id;
     }
@@ -526,7 +541,7 @@ async function createBooking(userId, payload) {
         bookingDate: parseDateOnly(bookingDate),
         startTime,
         endTime,
-        status: "PENDING_PAYMENT",
+        status: "PENDING",
         note: payload.note?.trim() || null,
         totalPrice,
         paidAmount: 0,
@@ -535,6 +550,10 @@ async function createBooking(userId, payload) {
       },
       include: bookingInclude,
     });
+  });
+
+  void notifyNewBookingCreated(booking).catch((error) => {
+    console.error("Failed to create booking inbox notifications:", error.message);
   });
 
   return serializeBooking(booking);
@@ -549,15 +568,15 @@ async function cancelBooking(id, userId, body = {}) {
   });
 
   if (!booking) {
-    throw new AppError("Booking not found", 404);
+    throw new AppError("Không tìm thấy lịch hẹn", 404);
   }
 
   if (booking.customerId !== customer.id) {
-    throw new AppError("Forbidden: insufficient permissions", 403);
+    throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
   }
 
   if (booking.status !== "PENDING" && booking.status !== "PENDING_PAYMENT") {
-    throw new AppError("Only unpaid or pending bookings can be cancelled by customer", 400);
+    throw new AppError("Bạn chỉ hủy được lịch đang chờ xác nhận", 400);
   }
 
   const updated = await prisma.booking.update({
@@ -580,7 +599,7 @@ async function findStaffByUserId(userId) {
   });
 
   if (!staff) {
-    throw new AppError("Staff profile not found", 404);
+    throw new AppError("Không tìm thấy hồ sơ nhân viên", 404);
   }
 
   return staff;
@@ -673,15 +692,15 @@ async function getStaffBookingById(id, userId) {
   });
 
   if (!booking) {
-    throw new AppError("Booking not found", 404);
+    throw new AppError("Không tìm thấy lịch hẹn", 404);
   }
 
   if (booking.staffId !== staff.id) {
-    throw new AppError("Forbidden: insufficient permissions", 403);
+    throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
   }
 
   if (!STAFF_VISIBLE_STATUSES.includes(booking.status)) {
-    throw new AppError("Booking is not available", 403);
+    throw new AppError("Lịch hẹn không còn khả dụng", 403);
   }
 
   return serializeBooking(booking);
@@ -703,7 +722,7 @@ async function countPendingAdminBookings() {
 async function transitionStaffBooking(id, userId, action, body = {}) {
   const transition = STAFF_TRANSITIONS[action];
   if (!transition) {
-    throw new AppError("Invalid booking action", 400);
+    throw new AppError("Thao tác lịch hẹn không hợp lệ", 400);
   }
 
   const cancelReason =
@@ -717,16 +736,16 @@ async function transitionStaffBooking(id, userId, action, body = {}) {
   });
 
   if (!booking) {
-    throw new AppError("Booking not found", 404);
+    throw new AppError("Không tìm thấy lịch hẹn", 404);
   }
 
   if (booking.staffId !== staff.id) {
-    throw new AppError("Forbidden: insufficient permissions", 403);
+    throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
   }
 
   if (!transition.from.includes(booking.status)) {
     throw new AppError(
-      `Invalid status transition: ${booking.status} cannot be changed to ${transition.to}`,
+      `Không thể chuyển lịch từ trạng thái ${bookingStatusLabel(booking.status)} sang ${bookingStatusLabel(transition.to)}`,
       400
     );
   }
@@ -842,11 +861,11 @@ async function cancelAdminBooking(id, userId, body = {}) {
   });
 
   if (!booking) {
-    throw new AppError("Booking not found", 404);
+    throw new AppError("Không tìm thấy lịch hẹn", 404);
   }
 
   if (!["PENDING_PAYMENT", "PENDING", "CONFIRMED", "IN_PROGRESS"].includes(booking.status)) {
-    throw new AppError("Only pending or confirmed bookings can be cancelled", 400);
+    throw new AppError("Chỉ hủy được lịch đang chờ xác nhận hoặc đã xác nhận", 400);
   }
 
   const updated = await prisma.booking.update({
@@ -870,7 +889,7 @@ async function getAdminBookingById(id) {
   });
 
   if (!booking) {
-    throw new AppError("Booking not found", 404);
+    throw new AppError("Không tìm thấy lịch hẹn", 404);
   }
 
   return serializeBooking(booking);

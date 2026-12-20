@@ -48,7 +48,7 @@ async function listInbox(userId, query = {}) {
 async function getInboxItem(userId, id) {
   const row = await prisma.notification.findUnique({ where: { id } });
   if (!row || row.userId !== userId) {
-    throw new AppError("Notification not found", 404);
+    throw new AppError("Không tìm thấy thông báo", 404);
   }
   return serializeInbox(row);
 }
@@ -56,7 +56,7 @@ async function getInboxItem(userId, id) {
 async function markRead(userId, id) {
   const row = await prisma.notification.findUnique({ where: { id } });
   if (!row || row.userId !== userId) {
-    throw new AppError("Notification not found", 404);
+    throw new AppError("Không tìm thấy thông báo", 404);
   }
   if (row.isRead) {
     return serializeInbox(row);
@@ -231,7 +231,7 @@ function buildAdminReviewNotificationMessage(review) {
   return `Khách hàng ${customerName} vừa đánh giá dịch vụ ${serviceName} do nhân viên ${staffName} thực hiện.
 
 Đánh giá: ${stars}
-Mã Booking: ${bookingCode}
+Mã lịch hẹn: ${bookingCode}
 Thời gian đánh giá: ${reviewedAt}`;
 }
 
@@ -240,7 +240,10 @@ async function inboxAlreadySentReviewForBooking(userId, title, bookingCode) {
     where: {
       userId,
       title,
-      message: { contains: `Mã Booking: ${bookingCode}` },
+      OR: [
+        { message: { contains: `Mã lịch hẹn: ${bookingCode}` } },
+        { message: { contains: `Mã Booking: ${bookingCode}` } },
+      ],
     },
     select: { id: true },
   });
@@ -311,10 +314,10 @@ async function notifyReviewCreated(review) {
   ) {
     await createInboxNotificationsForUsers([staffUserId], {
       title: staffTitle,
-      message: `Khách hàng ${customerName} đã đánh giá Booking mà bạn thực hiện.
+      message: `Khách hàng ${customerName} đã đánh giá lịch hẹn mà bạn thực hiện.
 Số sao: ${stars}
 Dịch vụ: ${serviceName}
-Mã Booking: ${bookingRef}`,
+Mã lịch hẹn: ${bookingRef}`,
       actionLabel: "Xem lịch hẹn",
       actionPath: `/staff/bookings/${fullReview.bookingId}`,
     });

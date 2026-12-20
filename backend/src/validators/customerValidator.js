@@ -37,16 +37,16 @@ const listQuery = validate((req) => {
 
   if (accountStatus !== undefined && accountStatus !== "" && accountStatus !== "ALL") {
     if (!ACCOUNT_STATUSES.has(accountStatus)) {
-      errors.push("Invalid accountStatus");
+      errors.push("Trạng thái tài khoản không hợp lệ");
     }
   }
 
   if (sortBy !== undefined && sortBy !== "" && sortBy !== "createdAt" && sortBy !== "name") {
-    errors.push("sortBy must be createdAt or name");
+    errors.push("Cột sắp xếp không hợp lệ");
   }
 
   if (order !== undefined && order !== "" && order !== "asc" && order !== "desc") {
-    errors.push("order must be asc or desc");
+    errors.push("Thứ tự sắp xếp không hợp lệ");
   }
 
   return errors;
@@ -55,7 +55,7 @@ const listQuery = validate((req) => {
 const idParam = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid customer id");
+    errors.push("Mã khách hàng không hợp lệ");
   }
   return errors;
 });
@@ -63,10 +63,10 @@ const idParam = validate((req) => {
 const accountLock = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid customer id");
+    errors.push("Mã khách hàng không hợp lệ");
   }
   if (typeof req.body?.locked !== "boolean") {
-    errors.push("locked must be a boolean");
+    errors.push("Trạng thái khóa không hợp lệ");
   }
   return errors;
 });
@@ -74,7 +74,7 @@ const accountLock = validate((req) => {
 const update = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid customer id");
+    errors.push("Mã khách hàng không hợp lệ");
   }
 
   const { name, phone, avatar, dateOfBirth, gender, address } = req.body || {};
@@ -88,7 +88,7 @@ const update = validate((req) => {
     errors.push("Số điện thoại không hợp lệ");
   }
   if (!optionalString(avatar, 500)) {
-    errors.push("Avatar URL is too long");
+    errors.push("Đường dẫn ảnh đại diện quá dài");
   }
   if (!optionalString(address, 255)) {
     errors.push("Địa chỉ quá dài");
@@ -106,7 +106,7 @@ const update = validate((req) => {
     gender === undefined &&
     address === undefined
   ) {
-    errors.push("At least one field is required");
+    errors.push("Vui lòng nhập ít nhất một thông tin");
   }
   return errors;
 });
@@ -114,7 +114,7 @@ const update = validate((req) => {
 const emailChange = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
-    errors.push("Invalid customer id");
+    errors.push("Mã khách hàng không hợp lệ");
   }
   if (!isEmail(req.body?.newEmail)) {
     errors.push("Email mới không hợp lệ");

@@ -16,7 +16,7 @@ function toMinutes(value) {
 function parseDateOnly(value) {
   const date = new Date(`${String(value).trim()}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime())) {
-    throw new AppError("Invalid date", 400);
+    throw new AppError("Ngày không hợp lệ", 400);
   }
   return date;
 }
@@ -108,7 +108,7 @@ async function ensureStaffExists(staffId) {
   });
 
   if (!staff) {
-    throw new AppError("Staff not found", 404);
+    throw new AppError("Không tìm thấy nhân viên", 404);
   }
 
   return staff;
@@ -121,7 +121,7 @@ async function findStaffIdByUserId(userId) {
   });
 
   if (!staff) {
-    throw new AppError("Staff profile not found", 404);
+    throw new AppError("Không tìm thấy hồ sơ nhân viên", 404);
   }
 
   return staff.id;
@@ -141,7 +141,7 @@ async function assertNoOverlap({ staffId, date, startTime, endTime, excludeId })
     (item) => normalizeTime(item.startTime) === normalizeTime(startTime)
   );
   if (exactDuplicate) {
-    throw new AppError("Duplicate schedule for this staff, date and startTime", 409);
+    throw new AppError("Nhân viên đã có ca trùng ngày và giờ bắt đầu", 409);
   }
 
   const overlapping = existing.find((item) =>
@@ -149,7 +149,7 @@ async function assertNoOverlap({ staffId, date, startTime, endTime, excludeId })
   );
   if (overlapping) {
     throw new AppError(
-      `Schedule overlaps with existing slot ${overlapping.startTime.slice(0, 5)}-${overlapping.endTime.slice(0, 5)}`,
+      `Ca làm việc bị trùng với khung ${overlapping.startTime.slice(0, 5)}-${overlapping.endTime.slice(0, 5)}`,
       409
     );
   }
@@ -242,13 +242,13 @@ async function getScheduleById(id, actor) {
   });
 
   if (!schedule) {
-    throw new AppError("Schedule not found", 404);
+    throw new AppError("Không tìm thấy lịch làm việc", 404);
   }
 
   if (actor.role === "STAFF") {
     const staffId = await findStaffIdByUserId(actor.userId);
     if (schedule.staffId !== staffId) {
-      throw new AppError("Forbidden: insufficient permissions", 403);
+      throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
     }
   }
 
@@ -259,7 +259,7 @@ async function listSchedulesByStaff(staffId, query, actor) {
   if (actor.role === "STAFF") {
     const ownStaffId = await findStaffIdByUserId(actor.userId);
     if (ownStaffId !== staffId) {
-      throw new AppError("Forbidden: insufficient permissions", 403);
+      throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
     }
   } else {
     await ensureStaffExists(staffId);
@@ -509,7 +509,7 @@ async function createRepeatingSchedules(payload, actor) {
 async function updateSchedule(id, payload, actor) {
   const existing = await prisma.staffSchedule.findUnique({ where: { id } });
   if (!existing) {
-    throw new AppError("Schedule not found", 404);
+    throw new AppError("Không tìm thấy lịch làm việc", 404);
   }
 
   assertDateOnOrAfterToday(
@@ -596,7 +596,7 @@ async function updateSchedule(id, payload, actor) {
 async function changeScheduleStatus(id, status, { acknowledgeImpact = false, actor } = {}) {
   const existing = await prisma.staffSchedule.findUnique({ where: { id } });
   if (!existing) {
-    throw new AppError("Schedule not found", 404);
+    throw new AppError("Không tìm thấy lịch làm việc", 404);
   }
 
   assertDateOnOrAfterToday(
@@ -642,7 +642,7 @@ async function deleteSchedule(id, { acknowledgeImpact = false, actor } = {}) {
     include: { staff: { include: { user: { select: { name: true } } } } },
   });
   if (!existing) {
-    throw new AppError("Schedule not found", 404);
+    throw new AppError("Không tìm thấy lịch làm việc", 404);
   }
 
   assertDateOnOrAfterToday(

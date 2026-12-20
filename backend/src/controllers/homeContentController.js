@@ -4,12 +4,12 @@ const homeContentService = require("../services/homeContentService");
 
 const getHomeContent = asyncHandler(async (_req, res) => {
   const data = await homeContentService.getHomeContent();
-  return success(res, "Home content fetched", data);
+  return success(res, "Đã tải nội dung trang chủ", data);
 });
 
 const updateSettings = asyncHandler(async (req, res) => {
   const data = await homeContentService.updateHomeSettings(req.body, req.user);
-  return success(res, "Home settings updated", data);
+  return success(res, "Đã cập nhật trang chủ", data);
 });
 
 module.exports = { getHomeContent, updateSettings };

@@ -60,7 +60,7 @@ function serializeReview(review) {
 async function findCustomerByUserId(userId) {
   const customer = await prisma.customer.findUnique({ where: { userId } });
   if (!customer) {
-    throw new AppError("Customer profile not found", 404);
+    throw new AppError("Không tìm thấy hồ sơ khách hàng", 404);
   }
   return customer;
 }
@@ -68,7 +68,7 @@ async function findCustomerByUserId(userId) {
 async function findStaffByUserId(userId) {
   const staff = await prisma.staff.findUnique({ where: { userId } });
   if (!staff) {
-    throw new AppError("Staff profile not found", 404);
+    throw new AppError("Không tìm thấy hồ sơ nhân viên", 404);
   }
   return staff;
 }
@@ -77,7 +77,7 @@ function normalizeComment(comment) {
   if (comment === undefined || comment === null || comment === "") return null;
   const trimmed = String(comment).trim();
   if (trimmed.length > MAX_COMMENT_LENGTH) {
-    throw new AppError(`Comment must be at most ${MAX_COMMENT_LENGTH} characters`, 400);
+    throw new AppError(`Nhận xét tối đa ${MAX_COMMENT_LENGTH} ký tự`, 400);
   }
   return trimmed;
 }
@@ -85,7 +85,7 @@ function normalizeComment(comment) {
 function validateRating(rating) {
   const value = Number(rating);
   if (!Number.isInteger(value) || value < 1 || value > 5) {
-    throw new AppError("Rating must be between 1 and 5", 400);
+    throw new AppError("Số sao phải từ 1 đến 5", 400);
   }
   return value;
 }
@@ -97,16 +97,16 @@ async function getBookingForReview(bookingId, customerId) {
   });
 
   if (!booking) {
-    throw new AppError("Booking not found", 404);
+    throw new AppError("Không tìm thấy lịch hẹn", 404);
   }
   if (booking.customerId !== customerId) {
-    throw new AppError("Forbidden: insufficient permissions", 403);
+    throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
   }
   if (booking.status !== "COMPLETED") {
-    throw new AppError("Only completed bookings can be reviewed", 400);
+    throw new AppError("Chỉ lịch đã hoàn thành mới được đánh giá", 400);
   }
   if (booking.reviews.length > 0) {
-    throw new AppError("This booking already has a review", 409);
+    throw new AppError("Lịch này đã có đánh giá", 409);
   }
 
   return booking;
@@ -134,7 +134,7 @@ async function createReview(userId, { bookingId, rating, comment }) {
     });
   } catch (err) {
     if (err?.code === "P2002") {
-      throw new AppError("This booking already has a review", 409);
+      throw new AppError("Lịch này đã có đánh giá", 409);
     }
     throw err;
   }
@@ -151,10 +151,10 @@ async function updateReview(userId, reviewId, { rating, comment }) {
   const existing = await prisma.review.findUnique({ where: { id: reviewId } });
 
   if (!existing) {
-    throw new AppError("Review not found", 404);
+    throw new AppError("Không tìm thấy đánh giá", 404);
   }
   if (existing.customerId !== customer.id) {
-    throw new AppError("Forbidden: insufficient permissions", 403);
+    throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
   }
 
   const data = {};
@@ -195,7 +195,7 @@ async function listMyReviews(userId, query = {}) {
 async function listByService(serviceId, query = {}) {
   const service = await prisma.service.findUnique({ where: { id: serviceId } });
   if (!service) {
-    throw new AppError("Service not found", 404);
+    throw new AppError("Không tìm thấy dịch vụ", 404);
   }
 
   const { page, limit, skip } = parsePagination(query);
@@ -277,21 +277,21 @@ async function getReviewById(id, actor) {
   });
 
   if (!review) {
-    throw new AppError("Review not found", 404);
+    throw new AppError("Không tìm thấy đánh giá", 404);
   }
 
   if (actor?.role === "CUSTOMER") {
     const customer = await findCustomerByUserId(actor.userId);
     if (review.customerId !== customer.id) {
-      throw new AppError("Forbidden: insufficient permissions", 403);
+      throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
     }
   } else if (actor?.role === "STAFF") {
     const staff = await findStaffByUserId(actor.userId);
     if (review.staffId !== staff.id) {
-      throw new AppError("Forbidden: insufficient permissions", 403);
+      throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
     }
   } else if (actor?.role !== "ADMIN") {
-    throw new AppError("Forbidden: insufficient permissions", 403);
+    throw new AppError("Bạn không có quyền thực hiện thao tác này", 403);
   }
 
   return serializeReview(review);
@@ -321,12 +321,12 @@ async function listStaffReviews(userId, query = {}) {
 
 async function changeReviewStatus(id, status) {
   if (status !== "VISIBLE" && status !== "HIDDEN") {
-    throw new AppError("Invalid status", 400);
+    throw new AppError("Trạng thái không hợp lệ", 400);
   }
 
   const existing = await prisma.review.findUnique({ where: { id } });
   if (!existing) {
-    throw new AppError("Review not found", 404);
+    throw new AppError("Không tìm thấy đánh giá", 404);
   }
 
   const review = await prisma.review.update({
