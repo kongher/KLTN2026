@@ -51,8 +51,9 @@ export function getDashboardPath(role: UserRole) {
 }
 
 export function getPostLoginPath(user: AuthUser | ProfileUser) {
-  if (user.role === "STAFF" && user.mustChangePassword) {
-    return "/staff/first-login-password";
+  if (user.mustChangePassword) {
+    if (user.role === "STAFF") return "/staff/first-login-password";
+    if (user.role === "CUSTOMER") return "/customer/first-login-password";
   }
   return dashboardPath(user.role);
 }

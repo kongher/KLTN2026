@@ -59,6 +59,12 @@ export default function CustomerList() {
           <p className="text-xs uppercase tracking-[0.25em] text-spa-accent">Quản lý khách hàng</p>
           <h2 className="mt-1 text-2xl font-semibold text-spa-dark">Hồ sơ khách hàng</h2>
         </div>
+        <Link
+          to="/admin/customers/new"
+          className="rounded-full bg-spa-primary px-5 py-2.5 text-white hover:bg-spa-dark"
+        >
+          Thêm khách hàng mới
+        </Link>
       </div>
 
       <div className="mb-4 flex flex-wrap gap-3">

@@ -47,12 +47,18 @@ api.interceptors.response.use(
           ? String((error.response.data as { code?: string }).code)
           : "";
 
-      if (
-        status === 403 &&
-        apiCode === "MUST_CHANGE_PASSWORD" &&
-        !window.location.pathname.startsWith("/staff/first-login-password")
-      ) {
-        window.location.assign("/staff/first-login-password");
+      if (status === 403 && apiCode === "MUST_CHANGE_PASSWORD") {
+        const path = window.location.pathname;
+        const onFirstLoginPage =
+          path.startsWith("/staff/first-login-password") ||
+          path.startsWith("/customer/first-login-password");
+        if (!onFirstLoginPage) {
+          window.location.assign(
+            path.startsWith("/customer")
+              ? "/customer/first-login-password"
+              : "/staff/first-login-password"
+          );
+        }
       }
     }
 

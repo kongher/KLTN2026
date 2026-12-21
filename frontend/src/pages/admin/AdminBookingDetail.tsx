@@ -9,7 +9,7 @@ import type { PaymentDetails } from "../../types/payment";
 import type { Booking, BookingStatus } from "../../types/booking";
 import { formatDuration, formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
-import { BOOKING_PAYMENT_STATUS_LABEL, BOOKING_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_TX_STATUS_LABEL } from "../../utils/statusLabels";
+import { BOOKING_PAYMENT_STATUS_LABEL, BOOKING_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_TX_STATUS_LABEL, formatDateVi } from "../../utils/statusLabels";
 
 function formatTime(value: string) {
   return value.slice(0, 5);
@@ -141,16 +141,15 @@ export default function AdminBookingDetail() {
             <dd className="mt-1 font-mono text-sm text-spa-dark">{booking.bookingCode}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wide text-spa-muted">Ngày</dt>
-            <dd className="mt-1 text-spa-dark">{booking.bookingDate}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-spa-muted">Giờ</dt>
+            <dt className="text-xs uppercase tracking-wide text-spa-muted">Ngày giờ</dt>
             <dd className="mt-1 text-spa-dark">
-              {formatTime(booking.startTime)} – {formatTime(booking.endTime)}
-              {booking.service?.duration
-                ? ` (${formatDuration(booking.service.duration)})`
-                : ""}
+              <div>{formatDateVi(booking.bookingDate)}</div>
+              <div className="text-sm text-spa-muted">
+                {formatTime(booking.startTime)} – {formatTime(booking.endTime)}
+                {booking.service?.duration
+                  ? ` (${formatDuration(booking.service.duration)})`
+                  : ""}
+              </div>
             </dd>
           </div>
           <div>
@@ -196,14 +195,10 @@ export default function AdminBookingDetail() {
           </div>
         </div>
 
-        <dl className="mt-6 grid gap-2 rounded-xl bg-spa-bg/60 px-4 py-3 text-sm sm:grid-cols-3">
+        <dl className="mt-6 grid gap-2 rounded-xl bg-spa-bg/60 px-4 py-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-spa-muted">Đã thanh toán</dt>
             <dd className="font-medium">{formatPrice(booking.paidAmount ?? 0)}</dd>
-          </div>
-          <div>
-            <dt className="text-spa-muted">Còn nợ</dt>
-            <dd className="font-medium">{formatPrice(booking.remainingAmount ?? 0)}</dd>
           </div>
           <div>
             <dt className="text-spa-muted">Trạng thái thanh toán</dt>

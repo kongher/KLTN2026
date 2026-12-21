@@ -1,6 +1,11 @@
 import api from "./api";
 import type { ApiSuccess } from "../types/auth";
-import type { CustomerPayload, CustomerProfile, CustomerQuery } from "../types/customer";
+import type {
+  CustomerCreatePayload,
+  CustomerPayload,
+  CustomerProfile,
+  CustomerQuery,
+} from "../types/customer";
 import type { EmailChangeRequest } from "../types/staff";
 import type { Pagination } from "../types/service";
 
@@ -25,6 +30,11 @@ export async function fetchCustomerList(query: CustomerQuery = {}) {
 
 export async function fetchCustomer(id: string) {
   const { data } = await api.get<ApiSuccess<CustomerProfile>>(`/customers/${id}`);
+  return data.data;
+}
+
+export async function createCustomer(payload: CustomerCreatePayload) {
+  const { data } = await api.post<ApiSuccess<CustomerProfile>>("/customers", payload);
   return data.data;
 }
 

@@ -40,7 +40,9 @@ export default function StaffFirstPasswordChange() {
     try {
       await setInitialPasswordRequest(newPassword);
       await refreshUser();
-      navigate("/staff/dashboard", { replace: true });
+      navigate(user?.role === "CUSTOMER" ? "/customer/dashboard" : "/staff/dashboard", {
+        replace: true,
+      });
     } catch (err) {
       setError(getErrorMessage(err, "Không đổi được mật khẩu"));
     } finally {

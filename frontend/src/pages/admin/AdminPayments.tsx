@@ -34,11 +34,9 @@ export default function AdminPayments() {
   const [rows, setRows] = useState<AdminPaymentRow[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
   const [method, setMethod] = useState("");
   const [staffId, setStaffId] = useState("");
   const [bookingPaymentStatus, setBookingPaymentStatus] = useState("");
-  const [paymentType, setPaymentType] = useState("");
   const [preset, setPreset] = useState<StatsPreset>("thisMonth");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -95,10 +93,8 @@ export default function AdminPayments() {
     fetchAdminPayments({
       ...periodQuery,
       search,
-      status: status || undefined,
       method: method || undefined,
       bookingPaymentStatus: bookingPaymentStatus || undefined,
-      paymentType: paymentType || undefined,
       page,
       limit: 20,
     })
@@ -110,7 +106,7 @@ export default function AdminPayments() {
       .catch((err) => setError(getErrorMessage(err, "Không tải được giao dịch")))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, status, method, staffId, bookingPaymentStatus, paymentType, preset, from, to, page, periodReady, message]);
+  }, [search, method, staffId, bookingPaymentStatus, preset, from, to, page, periodReady, message]);
 
   useEffect(() => {
     const row = rows.find((item) => item.id === openId);
@@ -298,20 +294,6 @@ export default function AdminPayments() {
           <option value="BANK_TRANSFER">Chuyển khoản</option>
           <option value="OTHER">Phương thức khác</option>
         </select>
-        <select className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm" value={paymentType} onChange={(event) => { setPaymentType(event.target.value); setPage(1); }}>
-          <option value="">Mọi loại giao dịch</option>
-          <option value="FULL">Thanh toán đủ</option>
-          <option value="DEPOSIT">Đặt cọc</option>
-          <option value="REMAINDER">Phần còn lại</option>
-        </select>
-        <select className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
-          <option value="">Mọi giao dịch</option>
-          <option value="SUCCESS">Thành công</option>
-          <option value="PENDING">Đang chờ</option>
-          <option value="FAILED">Thất bại</option>
-          <option value="CANCELLED">Đã hủy</option>
-          <option value="EXPIRED">Hết hạn</option>
-        </select>
         <select className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm" value={bookingPaymentStatus} onChange={(event) => { setBookingPaymentStatus(event.target.value); setPage(1); }}>
           <option value="">Mọi trạng thái thanh toán của lịch</option>
           <option value="UNPAID">Chưa thanh toán</option>
@@ -327,10 +309,8 @@ export default function AdminPayments() {
             void downloadAdminReport("transactions", {
               ...periodQuery,
               search: search || undefined,
-              status: status || undefined,
               method: method || undefined,
               bookingPaymentStatus: bookingPaymentStatus || undefined,
-              paymentType: paymentType || undefined,
             })
           }
         >

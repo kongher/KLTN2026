@@ -289,6 +289,7 @@ function customerEvent(customer, extra) {
 
 const PROFILE_ACTIONS = new Set(["CUSTOMER_UPDATE"]);
 const ACCOUNT_ACTIONS = new Set([
+  "CUSTOMER_CREATE",
   "CUSTOMER_LOCK",
   "CUSTOMER_UNLOCK",
   "CUSTOMER_DELETE",

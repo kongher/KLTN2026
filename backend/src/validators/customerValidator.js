@@ -1,5 +1,12 @@
 const validate = require("../middlewares/validate");
-const { isEmail, isNonEmptyString, isPhone, isUuid, optionalString } = require("./common");
+const {
+  isEmail,
+  isNonEmptyString,
+  isPhone,
+  isTemporaryPassword,
+  isUuid,
+  optionalString,
+} = require("./common");
 
 const GENDERS = new Set(["MALE", "FEMALE", "OTHER"]);
 
@@ -10,8 +17,10 @@ function todayString() {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-function validateDateOfBirth(value) {
-  if (value === undefined || value === null || value === "") return null;
+function validateDateOfBirth(value, { required = false } = {}) {
+  if (value === undefined || value === null || value === "") {
+    return required ? "Ngày sinh là bắt buộc" : null;
+  }
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return "Ngày sinh không hợp lệ";
   }
@@ -71,6 +80,36 @@ const accountLock = validate((req) => {
   return errors;
 });
 
+const create = validate((req) => {
+  const errors = [];
+  const { name, email, phone, password, avatar, dateOfBirth, gender, address } = req.body || {};
+
+  if (!isNonEmptyString(name) || name.trim().length < 2) {
+    errors.push("Họ tên phải có ít nhất 2 ký tự");
+  }
+  if (!isEmail(email)) {
+    errors.push("Vui lòng nhập email hợp lệ");
+  }
+  if (!isPhone(phone)) {
+    errors.push("Vui lòng nhập số điện thoại Việt Nam hợp lệ");
+  }
+  if (!isTemporaryPassword(password)) {
+    errors.push("Mật khẩu tạm phải từ 4 đến 72 ký tự");
+  }
+  if (!optionalString(avatar, 500)) {
+    errors.push("Đường dẫn ảnh đại diện quá dài");
+  }
+  if (!optionalString(address, 255)) {
+    errors.push("Địa chỉ quá dài");
+  }
+  const dateError = validateDateOfBirth(dateOfBirth, { required: true });
+  if (dateError) errors.push(dateError);
+  if (!GENDERS.has(gender)) {
+    errors.push("Vui lòng chọn giới tính");
+  }
+  return errors;
+});
+
 const update = validate((req) => {
   const errors = [];
   if (!isUuid(req.params.id)) {
@@ -126,6 +165,7 @@ module.exports = {
   listQuery,
   idParam,
   accountLock,
+  create,
   update,
   emailChange,
 };

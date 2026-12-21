@@ -29,7 +29,7 @@ export default function Login() {
   }
 
   return (
-    <AuthCard title="Đăng nhập" subtitle="Nhập email hoặc số điện thoại để tiếp tục.">
+    <AuthCard title="Đăng nhập" >
       <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
         {error ? (
           <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>

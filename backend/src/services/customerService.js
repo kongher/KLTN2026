@@ -1,6 +1,7 @@
 const prisma = require("../config/prisma");
 const AppError = require("../utils/appError");
 const activityLog = require("./activityLogService");
+const { hashPassword } = require("../utils/password");
 const { parsePagination, buildPagination } = require("../utils/query");
 
 const customerInclude = {
@@ -118,6 +119,81 @@ async function listCustomers(query) {
 
 async function getCustomerById(id) {
   return serializeCustomer(await findCustomerOrThrow(id));
+}
+
+async function assertUniqueContact({ email, phone }) {
+  if (email) {
+    const existingEmail = await prisma.user.findFirst({
+      where: { email: email.trim().toLowerCase() },
+    });
+    if (existingEmail) {
+      throw new AppError("Email đã được sử dụng", 409);
+    }
+  }
+
+  if (phone) {
+    const existingPhone = await prisma.user.findFirst({
+      where: { phone: String(phone).trim() },
+    });
+    if (existingPhone) {
+      throw new AppError("Số điện thoại đã được sử dụng", 409);
+    }
+  }
+}
+
+async function createCustomer(payload, actor) {
+  const email = payload.email.trim().toLowerCase();
+  const phone = String(payload.phone).trim();
+
+  await assertUniqueContact({ email, phone });
+
+  const customerRole = await prisma.role.findUnique({ where: { name: "CUSTOMER" } });
+  if (!customerRole) {
+    throw new AppError("Chưa cấu hình vai trò khách hàng", 500);
+  }
+
+  const hashed = await hashPassword(payload.password);
+  const address = payload.address == null ? "" : String(payload.address).trim();
+
+  const created = await prisma.$transaction(async (tx) => {
+    const user = await tx.user.create({
+      data: {
+        roleId: customerRole.id,
+        name: payload.name.trim(),
+        email,
+        phone,
+        password: hashed,
+        mustChangePassword: true,
+        emailVerified: true,
+        avatar: payload.avatar?.trim() || null,
+        status: "ACTIVE",
+      },
+    });
+
+    return tx.customer.create({
+      data: {
+        userId: user.id,
+        dateOfBirth: new Date(`${payload.dateOfBirth}T00:00:00.000Z`),
+        gender: payload.gender,
+        address: address || null,
+      },
+      include: customerInclude,
+    });
+  });
+
+  const saved = serializeCustomer(created);
+  await activityLog.record({
+    actorUserId: actor?.userId,
+    action: "CUSTOMER_CREATE",
+    category: "CUSTOMER",
+    targetType: "CUSTOMER",
+    targetId: saved.id,
+    targetLabel: saved.name,
+    summary: `Thêm khách hàng ${saved.name}`,
+    beforeData: null,
+    afterData: customerSnapshot(saved),
+  });
+  return saved;
 }
 
 function customerSnapshot(customer) {
@@ -287,6 +363,7 @@ async function deleteCustomer(id, { actorUserId } = {}) {
 module.exports = {
   listCustomers,
   getCustomerById,
+  createCustomer,
   updateCustomer,
   changeCustomerLock,
   deleteCustomer,

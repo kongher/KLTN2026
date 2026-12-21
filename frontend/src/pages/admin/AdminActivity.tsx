@@ -56,6 +56,7 @@ const ACTION_LABEL: Record<string, string> = {
   STAFF_DELETE: "Xóa nhân viên",
   STAFF_ASSIGN_SERVICES: "Phân công dịch vụ",
   STAFF_UNASSIGN_SERVICES: "Gỡ phân công dịch vụ",
+  CUSTOMER_CREATE: "Thêm khách hàng",
   CUSTOMER_UPDATE: "Sửa hồ sơ",
   CUSTOMER_LOCK: "Khóa tài khoản",
   CUSTOMER_UNLOCK: "Mở khóa tài khoản",

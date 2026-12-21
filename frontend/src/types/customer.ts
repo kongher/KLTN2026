@@ -26,6 +26,17 @@ export type CustomerPayload = {
   address?: string;
 };
 
+export type CustomerCreatePayload = {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  avatar?: string;
+  dateOfBirth: string;
+  gender: "MALE" | "FEMALE" | "OTHER";
+  address?: string;
+};
+
 export type CustomerQuery = {
   search?: string;
   accountStatus?: AccountStatus | "ALL";

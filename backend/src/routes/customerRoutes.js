@@ -14,6 +14,14 @@ router.get(
   customerController.list
 );
 
+router.post(
+  "/",
+  authenticate,
+  authorizeRole("ADMIN"),
+  customerValidator.create,
+  customerController.create
+);
+
 router.get(
   "/:id",
   authenticate,

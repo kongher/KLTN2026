@@ -69,7 +69,7 @@ function LegacyStaffScheduleRedirect() {
   return <Navigate to={`/admin/schedules/${id || ""}`} replace />;
 }
 
-function StaffFirstPasswordGate() {
+function FirstPasswordGate() {
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -77,7 +77,7 @@ function StaffFirstPasswordGate() {
   }
 
   if (user && !user.mustChangePassword) {
-    return <Navigate to="/staff/dashboard" replace />;
+    return <Navigate to={getPostLoginPath(user)} replace />;
   }
 
   return <StaffFirstPasswordChange />;
@@ -173,11 +173,22 @@ export default function AppRoutes() {
       </Route>
 
       <Route
+        path="/customer/first-login-password"
+        element={
+          <ProtectedRoute>
+            <RoleProtectedRoute roles={["CUSTOMER"]}>
+              <FirstPasswordGate />
+            </RoleProtectedRoute>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
         path="/staff/first-login-password"
         element={
           <ProtectedRoute>
             <RoleProtectedRoute roles={["STAFF"]}>
-              <StaffFirstPasswordGate />
+              <FirstPasswordGate />
             </RoleProtectedRoute>
           </ProtectedRoute>
         }
@@ -221,6 +232,7 @@ export default function AppRoutes() {
         <Route path="categories" element={<Categories />} />
         <Route path="staff" element={<StaffList />} />
         <Route path="customers" element={<CustomerList />} />
+        <Route path="customers/new" element={<CustomerForm />} />
         <Route path="customers/:id/edit" element={<CustomerForm />} />
         <Route path="customers/:id" element={<CustomerDetail />} />
         <Route path="staff/new" element={<StaffForm />} />
