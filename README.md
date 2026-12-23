@@ -20,13 +20,14 @@ Repository mã nguồn đồ án tốt nghiệp cho hệ thống quản lý và 
 - **Cloudinary:** Lưu trữ và phân phối hình ảnh/media (banner, ảnh dịch vụ, avatar, thư viện ảnh).
 
 ## 3. hướng dẫn  cài đặt và chạy
+### Backend
+```bash
 cd backend
 npm install
 # Cấu hình biến môi trường trong .env (DATABASE_URL, JWT/auth, Cloudinary...)
 npx prisma generate
 npx prisma migrate deploy
 npm run dev
-
 
 cd frontend
 npm install
