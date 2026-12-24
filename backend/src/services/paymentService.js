@@ -424,7 +424,102 @@ async function adjustPayment(actor, paymentId, input) {
   return serializeBookingPaymentSummary(updatedBooking);
 }
 
+function unpaidBookingWhere(query, bounds) {
+  const where = { paymentStatus: "UNPAID" };
+  if (query.staffId) where.staffId = query.staffId;
+  if (query.search?.trim()) {
+    where.bookingCode = { contains: query.search.trim().toUpperCase() };
+  }
+  if (bounds) {
+    where.bookingDate = { gte: bounds.bookingFrom, lte: bounds.bookingTo };
+  }
+  return where;
+}
+
+function serializeUnpaidBooking(booking) {
+  const remaining = decimalNumber(booking.remainingAmount);
+  const total = decimalNumber(booking.totalPrice);
+  return {
+    id: `unpaid-${booking.id}`,
+    bookingId: booking.id,
+    amount: remaining > 0 ? remaining : total,
+    method: null,
+    paymentType: null,
+    status: null,
+    note: null,
+    bankVerified: false,
+    recordedBy: null,
+    createdAt: null,
+    updatedAt: null,
+    transactions: [],
+    unpaidBooking: true,
+    bookingCode: booking.bookingCode,
+    bookingStatus: booking.status,
+    bookingPaymentStatus: booking.paymentStatus,
+    bookingTotal: total,
+    bookingPaid: decimalNumber(booking.paidAmount),
+    bookingRemaining: remaining,
+    staffId: booking.staff?.id || null,
+    staffName: booking.staff?.user?.name || null,
+    customerName: booking.customer?.user?.name || null,
+    customerPhone: booking.customer?.user?.phone || null,
+    serviceName: booking.service?.name || null,
+    bookingDate: booking.bookingDate.toISOString().slice(0, 10),
+    startTime: booking.startTime,
+    endTime: booking.endTime,
+  };
+}
+
+const unpaidBookingInclude = {
+  staff: { select: { id: true, user: { select: { name: true } } } },
+  customer: { select: { user: { select: { name: true, phone: true } } } },
+  service: { select: { name: true } },
+};
+
+async function listUnpaidBookings(query) {
+  const { page, limit, skip } = parsePagination(query);
+  const { listBounds } = require("./statsService");
+  const bounds = await listBounds(query);
+
+  if (query.method) {
+    return { items: [], pagination: buildPagination(page, limit, 0) };
+  }
+
+  const where = unpaidBookingWhere(query, bounds);
+  const [total, rows] = await Promise.all([
+    prisma.booking.count({ where }),
+    prisma.booking.findMany({
+      where,
+      include: unpaidBookingInclude,
+      orderBy: [{ bookingDate: "desc" }, { startTime: "desc" }],
+      skip,
+      take: limit,
+    }),
+  ]);
+
+  return {
+    items: rows.map(serializeUnpaidBooking),
+    pagination: buildPagination(page, limit, total),
+  };
+}
+
+async function listUnpaidBookingsForExport(query) {
+  const { listBounds } = require("./statsService");
+  if (query.method) return [];
+  const bounds = await listBounds(query);
+  return prisma.booking.findMany({
+    where: unpaidBookingWhere(query, bounds),
+    include: unpaidBookingInclude,
+    orderBy: [{ bookingDate: "desc" }, { startTime: "desc" }],
+    take: 5000,
+  });
+}
+
 async function listAdminPayments(query) {
+  if (query.bookingPaymentStatus === "UNPAID") {
+    return listUnpaidBookings(query);
+  }
+
   const { page, limit, skip } = parsePagination(query);
   const { listBounds, paymentListWhere } = require("./statsService");
   const where = paymentListWhere(query, await listBounds(query));
@@ -487,4 +582,5 @@ module.exports = {
   recordManualPayment,
   adjustPayment,
   listAdminPayments,
+  listUnpaidBookingsForExport,
 };

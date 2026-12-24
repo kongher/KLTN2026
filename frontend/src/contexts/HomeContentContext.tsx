@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -10,16 +8,7 @@ import {
 import { EMPTY_HOME_SETTINGS, normalizeHomeSettings } from "../utils/homeSettings";
 import { fetchHomeContent } from "../services/homeService";
 import type { HomeReview, HomeSettings, HomeVoucher } from "../types/home";
-
-type HomeContentContextValue = {
-  settings: HomeSettings;
-  reviews: HomeReview[];
-  vouchers: HomeVoucher[];
-  loading: boolean;
-  refresh: () => Promise<void>;
-};
-
-const HomeContentContext = createContext<HomeContentContextValue | undefined>(undefined);
+import { HomeContentContext } from "./homeContentStore";
 
 export function HomeContentProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<HomeSettings>(EMPTY_HOME_SETTINGS);
@@ -43,8 +32,30 @@ export function HomeContentProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const content = await fetchHomeContent();
+        if (cancelled) return;
+        setSettings(normalizeHomeSettings(content.settings));
+        setReviews(content.reviews || []);
+        setVouchers(content.vouchers || []);
+      } catch {
+        if (cancelled) return;
+        setSettings(EMPTY_HOME_SETTINGS);
+        setReviews([]);
+        setVouchers([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const value = useMemo(
     () => ({ settings, reviews, vouchers, loading, refresh }),
@@ -52,12 +63,4 @@ export function HomeContentProvider({ children }: { children: ReactNode }) {
   );
 
   return <HomeContentContext.Provider value={value}>{children}</HomeContentContext.Provider>;
-}
-
-export function useHomeContent() {
-  const context = useContext(HomeContentContext);
-  if (!context) {
-    throw new Error("useHomeContent must be used within HomeContentProvider");
-  }
-  return context;
 }

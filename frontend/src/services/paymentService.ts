@@ -10,12 +10,13 @@ export type AdminPaymentRow = {
   bookingId: string;
   bookingCode: string;
   amount: number;
-  method: string;
-  paymentType: string;
-  status: string;
+  method: string | null;
+  paymentType: string | null;
+  status: string | null;
   note: string | null;
   bankVerified: boolean;
   recordedBy: { id: string; name: string; email: string } | null;
+  unpaidBooking?: boolean;
   bookingStatus: string;
   bookingPaymentStatus: BookingPaymentStatus;
   bookingTotal: number;
@@ -29,7 +30,7 @@ export type AdminPaymentRow = {
   bookingDate: string;
   startTime: string;
   endTime: string;
-  createdAt: string;
+  createdAt: string | null;
 };
 
 export async function fetchBookingPayments(bookingId: string) {

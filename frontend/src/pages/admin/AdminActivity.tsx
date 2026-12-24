@@ -253,15 +253,14 @@ export default function AdminActivity() {
   }, []);
 
   useEffect(() => {
-    if (!detailId) {
-      setDetail(null);
-      return;
-    }
+    if (!detailId) return;
     let cancelled = false;
-    setDetailError("");
     void fetchServiceHistoryDetail(detailId)
       .then((data) => {
-        if (!cancelled) setDetail(data);
+        if (!cancelled) {
+          setDetail(data);
+          setDetailError("");
+        }
       })
       .catch((err) => {
         if (!cancelled) setDetailError(getErrorMessage(err, "Không tải được chi tiết lịch"));
@@ -346,6 +345,7 @@ export default function AdminActivity() {
     setAction("ALL");
     setOpenLog(null);
     setDetailId(null);
+    setDetail(null);
     setError("");
   }
 
@@ -497,7 +497,10 @@ export default function AdminActivity() {
         <ServiceDialog
           detail={detail}
           error={detailError}
-          onClose={() => setDetailId(null)}
+          onClose={() => {
+            setDetailId(null);
+            setDetail(null);
+          }}
         />
       ) : null}
     </section>

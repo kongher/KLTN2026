@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
-import { getDashboardPath, useAuth } from "../contexts/AuthContext";
+import { getDashboardPath } from "../contexts/authPaths";
+import { useAuth } from "../contexts/useAuth";
 import type { UserRole } from "../types/auth";
 import type { ReactNode } from "react";
 

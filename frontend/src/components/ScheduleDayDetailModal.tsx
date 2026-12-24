@@ -12,26 +12,24 @@ type ScheduleDayDetailModalProps = {
   onClose: () => void;
 };
 
-export default function ScheduleDayDetailModal({
-  open,
+export default function ScheduleDayDetailModal(props: ScheduleDayDetailModalProps) {
+  if (!props.open || !props.schedule) return null;
+  return <ScheduleDayDetailContent {...props} schedule={props.schedule} />;
+}
+
+function ScheduleDayDetailContent({
   schedule,
   staffId,
   onClose,
-}: ScheduleDayDetailModalProps) {
-  const [loading, setLoading] = useState(false);
+}: ScheduleDayDetailModalProps & { schedule: StaffSchedule }) {
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [slots, setSlots] = useState<ReturnType<typeof buildShiftTimeSlots>>([]);
 
   useEffect(() => {
-    if (!open || !schedule || !staffId) {
-      setSlots([]);
-      setError("");
-      return;
-    }
+    if (!staffId) return;
 
     let cancelled = false;
-    setLoading(true);
-    setError("");
 
     void (async () => {
       try {
@@ -64,9 +62,7 @@ export default function ScheduleDayDetailModal({
     return () => {
       cancelled = true;
     };
-  }, [open, schedule, staffId]);
-
-  if (!open || !schedule) return null;
+  }, [schedule, staffId]);
 
   return (
     <div

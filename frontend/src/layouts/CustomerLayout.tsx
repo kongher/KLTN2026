@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import CustomerFooter from "../components/customer/CustomerFooter";
 import SiteHeader from "../components/SiteHeader";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../contexts/useAuth";
 
 export default function CustomerLayout() {
   const { user, loading } = useAuth();

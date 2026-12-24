@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/useAuth";
 import { fetchStaffBookings } from "../../services/bookingService";
 import { fetchSchedules } from "../../services/scheduleService";
 import { fetchStaffStats } from "../../services/statsService";

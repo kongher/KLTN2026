@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import StarRatingInput from "./StarRatingInput";
 import { createReview, updateReview } from "../services/reviewService";
 import type { Booking } from "../types/booking";
@@ -22,11 +22,6 @@ export default function ReviewBookingModal({
   const [comment, setComment] = useState(existingReview?.comment || "");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    setRating(existingReview?.rating || 5);
-    setComment(existingReview?.comment || "");
-  }, [existingReview]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Avatar from "../../components/Avatar";
 import BookingAuthModal from "../../components/BookingAuthModal";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/useAuth";
 import { useSpaPaths } from "../../hooks/useSpaPaths";
 import {
   createBooking,
@@ -48,7 +48,6 @@ export default function BookingWizard() {
   const presetServiceId = params.get("serviceId") || "";
   const presetStaffId = params.get("staffId") || "";
   const resumeRequested = params.get("resume") === "1";
-  const appliedStaffPreset = useRef(false);
   const submitLock = useRef(false);
   const draftRef = useRef({
     serviceId: "",
@@ -58,24 +57,49 @@ export default function BookingWizard() {
     note: "",
     customerCouponId: undefined as string | undefined,
   });
+  const pendingDraft = readPendingBooking();
+  const restorePending = Boolean(pendingDraft && (resumeRequested || !presetServiceId));
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => {
+    if (restorePending) return 4;
+    if (presetServiceId) return 1;
+    return 0;
+  });
   const [services, setServices] = useState<SpaService[]>([]);
-  const [serviceId, setServiceId] = useState(presetServiceId);
+  const [serviceId, setServiceId] = useState(() =>
+    restorePending && pendingDraft ? pendingDraft.serviceId : presetServiceId
+  );
   const [selectedService, setSelectedService] = useState<SpaService | null>(null);
   const [staffList, setStaffList] = useState<BookingStaff[]>([]);
-  const [staffId, setStaffId] = useState(presetStaffId);
-  const [bookingDate, setBookingDate] = useState(todayLocal());
+  const [staffId, setStaffId] = useState(() =>
+    restorePending && pendingDraft ? pendingDraft.staffId : presetStaffId
+  );
+  const [bookingDate, setBookingDate] = useState(() =>
+    restorePending && pendingDraft ? pendingDraft.bookingDate : todayLocal()
+  );
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
-  const [startTime, setStartTime] = useState("");
-  const [note, setNote] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [startTime, setStartTime] = useState(() =>
+    restorePending && pendingDraft ? pendingDraft.startTime : ""
+  );
+  const [note, setNote] = useState(() => (restorePending && pendingDraft ? pendingDraft.note : ""));
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [availableCoupons, setAvailableCoupons] = useState<AvailableBookingCoupon[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<ApplyCouponResult | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [trackedPresetServiceId, setTrackedPresetServiceId] = useState(presetServiceId);
+
+  if (presetServiceId && presetServiceId !== trackedPresetServiceId && !resumeRequested) {
+    setTrackedPresetServiceId(presetServiceId);
+    setServiceId(presetServiceId);
+    setStep(1);
+  }
+
+  if (!serviceId && selectedService) {
+    setSelectedService(null);
+  }
 
   const selectedStaff = useMemo(
     () => staffList.find((item) => item.id === staffId) || null,
@@ -86,127 +110,123 @@ export default function BookingWizard() {
     [slots, startTime]
   );
 
-  draftRef.current = {
-    serviceId,
-    staffId,
-    bookingDate,
-    startTime,
-    note,
-    customerCouponId: appliedCoupon?.customerCouponId,
-  };
+  useEffect(() => {
+    draftRef.current = {
+      serviceId,
+      staffId,
+      bookingDate,
+      startTime,
+      note,
+      customerCouponId: appliedCoupon?.customerCouponId,
+    };
+  }, [serviceId, staffId, bookingDate, startTime, note, appliedCoupon]);
 
   useEffect(() => {
-    setLoading(true);
+    let cancelled = false;
     fetchServices({ status: "ACTIVE", limit: 50, sortBy: "name", order: "asc" })
-      .then((result) => setServices(result.data))
-      .catch((err) => setError(getErrorMessage(err, "Không tải được dịch vụ")))
-      .finally(() => setLoading(false));
+      .then((result) => {
+        if (!cancelled) setServices(result.data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được dịch vụ"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
-    if (!serviceId) {
-      setSelectedService(null);
-      return;
-    }
+    if (!serviceId) return;
+    let cancelled = false;
     fetchService(serviceId)
-      .then(setSelectedService)
-      .catch((err) => setError(getErrorMessage(err, "Không tải được dịch vụ")));
+      .then((service) => {
+        if (!cancelled) setSelectedService(service);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được dịch vụ"));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [serviceId]);
 
   useEffect(() => {
-    if (presetServiceId) {
-      setServiceId(presetServiceId);
-      setStep(1);
-    }
-  }, [presetServiceId]);
-
-  useEffect(() => {
-    const pending = readPendingBooking();
-    if (!pending) return;
-    if (!resumeRequested && presetServiceId) return;
-    setServiceId(pending.serviceId);
-    setStaffId(pending.staffId);
-    setBookingDate(pending.bookingDate);
-    setStartTime(pending.startTime);
-    setNote(pending.note);
-    setStep(4);
-    // Draft is applied once when the wizard opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (appliedStaffPreset.current || !presetStaffId || staffList.length === 0) return;
-    if (staffList.some((item) => item.id === presetStaffId)) {
-      setStaffId(presetStaffId);
-    }
-    appliedStaffPreset.current = true;
-  }, [presetStaffId, staffList]);
-
-  async function loadStaff() {
-    if (!serviceId) return;
-    setLoading(true);
-    setError("");
-    try {
-      const data = await fetchAvailableStaff(serviceId);
-      setStaffList(data);
-      const preferredId =
-        presetStaffId && data.some((item) => item.id === presetStaffId) ? presetStaffId : staffId;
-      if (preferredId && data.some((item) => item.id === preferredId)) {
-        setStaffId(preferredId);
-      } else if (staffId && !data.some((item) => item.id === staffId)) {
-        setStaffId("");
-        setStartTime("");
-        setSlots([]);
+    if (step < 1 || !serviceId) return;
+    let cancelled = false;
+    async function loadStaffList() {
+      try {
+        const data = await fetchAvailableStaff(serviceId);
+        if (cancelled) return;
+        setStaffList(data);
+        const preferredId =
+          presetStaffId && data.some((item) => item.id === presetStaffId) ? presetStaffId : staffId;
+        if (preferredId && data.some((item) => item.id === preferredId)) {
+          setStaffId(preferredId);
+        } else if (staffId && !data.some((item) => item.id === staffId)) {
+          setStaffId("");
+          setStartTime("");
+          setSlots([]);
+        }
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được nhân viên"));
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    } catch (err) {
-      setError(getErrorMessage(err, "Không tải được nhân viên"));
-    } finally {
-      setLoading(false);
     }
-  }
-
-  async function loadSlots() {
-    if (!serviceId || !staffId || !bookingDate) return;
-    setLoading(true);
-    setError("");
-    try {
-      const data = await fetchAvailableSlots(serviceId, staffId, bookingDate);
-      setSlots(data);
-      if (!data.some((item) => item.startTime === startTime)) {
-        setStartTime("");
-      }
-    } catch (err) {
-      setError(getErrorMessage(err, "Không tải được khung giờ"));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    if (step >= 1 && serviceId) {
-      void loadStaff();
-    }
+    void loadStaffList();
+    return () => {
+      cancelled = true;
+    };
+    // staffId is read to keep the current choice when the list reloads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, serviceId]);
 
   useEffect(() => {
-    if (step >= 3 && serviceId && staffId && bookingDate) {
-      void loadSlots();
+    if (step < 3 || !serviceId || !staffId || !bookingDate) return;
+    let cancelled = false;
+    async function loadSlotList() {
+      try {
+        const data = await fetchAvailableSlots(serviceId, staffId, bookingDate);
+        if (cancelled) return;
+        setSlots(data);
+        if (!data.some((item) => item.startTime === startTime)) {
+          setStartTime("");
+        }
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được khung giờ"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
+    void loadSlotList();
+    return () => {
+      cancelled = true;
+    };
+    // startTime is read only to drop a slot that is no longer available.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, serviceId, staffId, bookingDate]);
 
   useEffect(() => {
-    if (step !== 4 || !serviceId || user?.role !== "CUSTOMER") {
-      setAvailableCoupons([]);
-      return;
-    }
-    setCouponLoading(true);
+    if (step !== 4 || !serviceId || user?.role !== "CUSTOMER") return;
+    let cancelled = false;
     void fetchAvailableBookingCoupons(serviceId)
-      .then(setAvailableCoupons)
-      .catch(() => setAvailableCoupons([]))
-      .finally(() => setCouponLoading(false));
-    setAppliedCoupon(null);
+      .then((coupons) => {
+        if (!cancelled) setAvailableCoupons(coupons);
+      })
+      .catch(() => {
+        if (!cancelled) setAvailableCoupons([]);
+      })
+      .finally(() => {
+        if (!cancelled) setCouponLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [step, serviceId, user?.role]);
 
   function canGoNext() {
@@ -252,8 +272,16 @@ export default function BookingWizard() {
     if (loading || submitting) return;
     if (step !== 4 || !serviceId || !staffId || !bookingDate || !startTime) return;
     if (!slots.some((item) => item.startTime === startTime)) return;
-    if (!beginResumeSubmit()) return;
-    void submitBooking();
+    let cancelled = false;
+    void (async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      if (!beginResumeSubmit()) return;
+      await submitBooking();
+    })();
+    return () => {
+      cancelled = true;
+    };
     // Resume runs once after login restores the saved appointment.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeRequested, user?.role, loading, submitting, step, serviceId, staffId, bookingDate, startTime, slots]);
@@ -307,7 +335,10 @@ export default function BookingWizard() {
               <button
                 key={service.id}
                 type="button"
-                onClick={() => setServiceId(service.id)}
+                onClick={() => {
+                  setServiceId(service.id);
+                  setLoading(true);
+                }}
                 className={`flex w-full items-start justify-between rounded-2xl border px-4 py-3 text-left ${
                   serviceId === service.id
                     ? "border-spa-primary bg-spa-primary/5"
@@ -343,7 +374,10 @@ export default function BookingWizard() {
               <button
                 key={member.id}
                 type="button"
-                onClick={() => setStaffId(member.id)}
+                onClick={() => {
+                  setStaffId(member.id);
+                  setLoading(true);
+                }}
                 className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left ${
                   staffId === member.id
                     ? "border-spa-primary bg-spa-primary/5"
@@ -381,6 +415,7 @@ export default function BookingWizard() {
                 onChange={(event) => {
                   setBookingDate(event.target.value);
                   setStartTime("");
+                  setLoading(true);
                 }}
               />
             </label>
@@ -545,7 +580,16 @@ export default function BookingWizard() {
             {step > 0 ? (
               <button
                 type="button"
-                onClick={() => setStep((value) => value - 1)}
+                onClick={() => {
+                  setStep((value) => {
+                    const next = value - 1;
+                    if (next !== 4) {
+                      setAvailableCoupons([]);
+                      setAppliedCoupon(null);
+                    }
+                    return next;
+                  });
+                }}
                 className="rounded-full border px-5 py-2.5"
               >
                 Quay lại
@@ -564,7 +608,17 @@ export default function BookingWizard() {
             <button
               type="button"
               disabled={!canGoNext()}
-              onClick={() => setStep((value) => value + 1)}
+              onClick={() => {
+                setStep((value) => {
+                  const next = value + 1;
+                  if (next >= 1) setLoading(true);
+                  if (next === 4) {
+                    setAppliedCoupon(null);
+                    setCouponLoading(user?.role === "CUSTOMER");
+                  }
+                  return next;
+                });
+              }}
               className="rounded-full bg-spa-primary px-5 py-2.5 text-white disabled:opacity-50"
             >
               Tiếp tục

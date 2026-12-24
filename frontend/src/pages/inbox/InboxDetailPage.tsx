@@ -17,17 +17,25 @@ export default function InboxDetailPage({ listPath }: InboxDetailPageProps) {
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true);
+    let cancelled = false;
     void fetchInboxItem(id)
       .then(async (data) => {
+        if (cancelled) return;
         setItem(data);
         if (!data.isRead) {
           const updated = await markInboxRead(id);
-          setItem(updated);
+          if (!cancelled) setItem(updated);
         }
       })
-      .catch((err) => setError(getErrorMessage(err, "Không tải được thông báo")))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được thông báo"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   function closeDetail() {

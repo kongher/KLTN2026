@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { phoneHref } from "../../utils/homeSettings";
-import { useAuth } from "../../contexts/AuthContext";
-import { useHomeContent } from "../../contexts/HomeContentContext";
+import { useAuth } from "../../contexts/useAuth";
+import { useHomeContent } from "../../contexts/useHomeContent";
 import { useSpaPaths } from "../../hooks/useSpaPaths";
 
 export default function CustomerFooter() {

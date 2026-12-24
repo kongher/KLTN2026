@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate, Link } from "react-router-dom";
 import NotificationBell from "../components/NotificationBell";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../contexts/useAuth";
 
 type NavItem = { to: string; label: string; end?: boolean };
 
@@ -78,7 +78,9 @@ export default function AdminLayout() {
     return initial;
   });
 
-  useEffect(() => {
+  const [trackedPath, setTrackedPath] = useState(location.pathname);
+  if (location.pathname !== trackedPath) {
+    setTrackedPath(location.pathname);
     setExpanded((current) => {
       const next = { ...current };
       navGroups.forEach((group) => {
@@ -88,7 +90,7 @@ export default function AdminLayout() {
       });
       return next;
     });
-  }, [location.pathname]);
+  }
 
   function toggleGroup(id: string) {
     setExpanded((current) => ({ ...current, [id]: !current[id] }));

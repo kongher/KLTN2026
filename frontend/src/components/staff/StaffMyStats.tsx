@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import StatsPeriodFilter, { STAFF_PERIOD_OPTIONS } from "../StatsPeriodFilter";
+import StatsPeriodFilter from "../StatsPeriodFilter";
 import { fetchStaffBookings } from "../../services/bookingService";
 import {
   fetchStaffStats,
@@ -13,6 +13,16 @@ import type { Pagination } from "../../types/service";
 import { formatPrice } from "../../utils/format";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { BOOKING_PAYMENT_STATUS_LABEL, BOOKING_STATUS_LABEL } from "../../utils/statusLabels";
+
+const STAFF_PERIOD_OPTIONS: { id: StatsPreset; label: string }[] = [
+  { id: "today", label: "Hôm nay" },
+  { id: "yesterday", label: "Hôm qua" },
+  { id: "last7", label: "7 ngày" },
+  { id: "thisMonth", label: "Tháng này" },
+  { id: "lastMonth", label: "Tháng trước" },
+  { id: "allTime", label: "Từ trước đến nay" },
+  { id: "custom", label: "Tùy chọn" },
+];
 
 export default function StaffMyStats() {
   const [preset, setPreset] = useState<StatsPreset>("thisMonth");
@@ -35,7 +45,6 @@ export default function StaffMyStats() {
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
-    setLoading(true);
     void fetchStaffStats({
       preset,
       from: preset === "custom" ? from : undefined,
@@ -61,7 +70,6 @@ export default function StaffMyStats() {
   useEffect(() => {
     if (panel !== "history" || !stats) return;
     let cancelled = false;
-    setHistoryLoading(true);
     void fetchStaffBookings({
       status: "COMPLETED",
       from: stats.range.from,
@@ -118,6 +126,7 @@ export default function StaffMyStats() {
           setFrom(next.from);
           setTo(next.to);
           setPage(1);
+          setLoading(true);
         }}
       />
 
@@ -155,7 +164,10 @@ export default function StaffMyStats() {
           label="Lịch sử dịch vụ"
           hint="Từng lịch đã hoàn thành"
           active={panel === "history"}
-          onClick={() => setPanel("history")}
+          onClick={() => {
+            setPanel("history");
+            setHistoryLoading(true);
+          }}
         />
       </div>
 
@@ -206,6 +218,7 @@ export default function StaffMyStats() {
               event.preventDefault();
               setSearch(searchInput.trim());
               setPage(1);
+              setHistoryLoading(true);
             }}
           >
             <input
@@ -257,7 +270,7 @@ export default function StaffMyStats() {
         {stats && !historyLoading && history.length === 0 ? <p className="px-4 py-6 text-center text-spa-muted">Không có lịch hoàn thành trong khoảng này.</p> : null}
         {pagination && pagination.totalPages > 1 ? (
           <div className="flex items-center justify-center gap-3 px-4 py-3 text-sm">
-            <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="rounded-full border px-3 py-1 disabled:opacity-40">
+            <button type="button" disabled={page <= 1} onClick={() => { setHistoryLoading(true); setPage((value) => value - 1); }} className="rounded-full border px-3 py-1 disabled:opacity-40">
               Trước
             </button>
             <span>
@@ -266,7 +279,7 @@ export default function StaffMyStats() {
             <button
               type="button"
               disabled={page >= pagination.totalPages}
-              onClick={() => setPage((value) => value + 1)}
+              onClick={() => { setHistoryLoading(true); setPage((value) => value + 1); }}
               className="rounded-full border px-3 py-1 disabled:opacity-40"
             >
               Sau

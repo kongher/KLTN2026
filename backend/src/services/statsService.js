@@ -475,6 +475,39 @@ async function exportReport(query) {
     summary.methods.forEach((row) => {
       sheet.addRow({ ...row, method: METHOD_LABEL[row.method] || row.method });
     });
+  } else if (query.bookingPaymentStatus === "UNPAID") {
+    const { listUnpaidBookingsForExport } = require("./paymentService");
+    const rows = await listUnpaidBookingsForExport(query);
+    const sheet = workbook.addWorksheet("Giao dich");
+    sheet.columns = [
+      { header: "Mã lịch", key: "code", width: 18 },
+      { header: "Khách hàng", key: "customer", width: 24 },
+      { header: "Nhân viên", key: "staff", width: 24 },
+      { header: "Dịch vụ", key: "service", width: 28 },
+      { header: "Số tiền", key: "amount", width: 16 },
+      { header: "Phương thức", key: "method", width: 18 },
+      { header: "Người ghi nhận", key: "actor", width: 22 },
+      { header: "Thời gian", key: "time", width: 22 },
+      { header: "Trạng thái lịch", key: "bookingStatus", width: 20 },
+      { header: "Trạng thái thanh toán", key: "paymentStatus", width: 24 },
+      { header: "Trạng thái giao dịch", key: "txStatus", width: 20 },
+    ];
+    rows.forEach((row) => {
+      const remaining = money(row.remainingAmount);
+      sheet.addRow({
+        code: row.bookingCode,
+        customer: row.customer?.user?.name || "",
+        staff: row.staff?.user?.name || "",
+        service: row.service?.name || "",
+        amount: remaining > 0 ? remaining : money(row.totalPrice),
+        method: "Chưa có",
+        actor: "Chưa có",
+        time: "Chưa có",
+        bookingStatus: BOOKING_STATUS_LABEL[row.status] || row.status,
+        paymentStatus: "Chưa thanh toán",
+        txStatus: "Chưa có",
+      });
+    });
   } else {
     const bounds = await listBounds(query);
     const rows = await prisma.payment.findMany({

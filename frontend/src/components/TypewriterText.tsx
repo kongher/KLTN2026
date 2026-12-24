@@ -14,12 +14,15 @@ export default function TypewriterText({
   className,
 }: TypewriterTextProps) {
   const [display, setDisplay] = useState("");
+  const [trackedText, setTrackedText] = useState(text);
+
+  if (text !== trackedText) {
+    setTrackedText(text);
+    setDisplay("");
+  }
 
   useEffect(() => {
-    if (!text) {
-      setDisplay("");
-      return;
-    }
+    if (!text) return;
 
     let cancelled = false;
     let index = 0;
@@ -41,7 +44,6 @@ export default function TypewriterText({
       }, pauseMs);
     };
 
-    setDisplay("");
     timer = setTimeout(typeNext, charDelayMs);
 
     return () => {

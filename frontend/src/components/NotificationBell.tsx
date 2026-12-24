@@ -35,25 +35,24 @@ export default function NotificationBell({ inboxBasePath }: NotificationBellProp
     }
   }, []);
 
-  const loadPreview = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await fetchInbox({ page: 1, limit: 8 });
-      setItems(result.data);
-      setUnreadCount(result.unreadCount ?? 0);
-    } catch (err) {
-      console.error(getErrorMessage(err, "Không tải thông báo"));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void refreshCount();
+    let cancelled = false;
+
+    async function loadCount() {
+      try {
+        const count = await fetchUnreadInboxCount();
+        if (!cancelled) setUnreadCount(count);
+      } catch {
+        /* ignore when logged out */
+      }
+    }
+
+    void loadCount();
     const interval = window.setInterval(() => void refreshCount(), 45_000);
     const onFocus = () => void refreshCount();
     window.addEventListener("focus", onFocus);
     return () => {
+      cancelled = true;
       window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
     };
@@ -61,8 +60,26 @@ export default function NotificationBell({ inboxBasePath }: NotificationBellProp
 
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
+
+    async function loadPreview() {
+      try {
+        const result = await fetchInbox({ page: 1, limit: 8 });
+        if (cancelled) return;
+        setItems(result.data);
+        setUnreadCount(result.unreadCount ?? 0);
+      } catch (err) {
+        console.error(getErrorMessage(err, "Không tải thông báo"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
     void loadPreview();
-  }, [open, loadPreview]);
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -100,7 +117,13 @@ export default function NotificationBell({ inboxBasePath }: NotificationBellProp
         type="button"
         aria-label="Thông báo"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() =>
+          setOpen((value) => {
+            const next = !value;
+            if (next) setLoading(true);
+            return next;
+          })
+        }
         className="relative flex h-10 w-10 items-center justify-center rounded-full border border-spa-primary/20 text-spa-dark transition hover:bg-spa-primary/10"
       >
         <svg

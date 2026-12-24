@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Avatar from "../../components/Avatar";
 import ChangeEmailDialog from "../../components/ChangeEmailDialog";
 import ImageUpload from "../../components/ImageUpload";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/useAuth";
 import {
   changePasswordRequest,
   fetchMe,
@@ -64,9 +64,16 @@ export default function Profile() {
       try {
         const data = await fetchMe();
         if (cancelled) return;
-        syncForm(data);
+        setProfile(data);
+        setName(data.name);
+        setPhone(data.phone);
+        setAvatar(data.avatar || "");
+        setDateOfBirth(data.dateOfBirth || "");
+        setGender(data.gender || "");
+        setUser(data);
         if (data.role === "CUSTOMER") {
-          setPendingEmail(await fetchMyEmailChangeRequest());
+          const pending = await fetchMyEmailChangeRequest();
+          if (!cancelled) setPendingEmail(pending);
         }
       } catch (err) {
         if (!cancelled) setError(getErrorMessage(err));

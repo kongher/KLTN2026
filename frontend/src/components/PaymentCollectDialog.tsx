@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { formatPrice } from "../utils/format";
 
 export type ManualPayMethod = "CASH" | "BANK_TRANSFER" | "OTHER";
@@ -25,8 +25,12 @@ function newKey() {
   return `pay${Date.now()}${Math.random().toString(16).slice(2, 10)}`;
 }
 
-export default function PaymentCollectDialog({
-  open,
+export default function PaymentCollectDialog(props: PaymentCollectDialogProps) {
+  if (!props.open) return null;
+  return <PaymentCollectDialogForm key={props.remaining} {...props} />;
+}
+
+function PaymentCollectDialogForm({
   total,
   remaining,
   loading = false,
@@ -35,22 +39,11 @@ export default function PaymentCollectDialog({
   onCancel,
 }: PaymentCollectDialogProps) {
   const amountId = useId();
-  const [amountInput, setAmountInput] = useState("");
+  const [amountInput, setAmountInput] = useState(() => String(Math.round(remaining)));
   const [method, setMethod] = useState<ManualPayMethod>("CASH");
   const [bankChecked, setBankChecked] = useState(false);
-  const [idempotencyKey, setIdempotencyKey] = useState("");
+  const [idempotencyKey] = useState(() => newKey());
   const [localError, setLocalError] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    setAmountInput(String(Math.round(remaining)));
-    setMethod("CASH");
-    setBankChecked(false);
-    setIdempotencyKey(newKey());
-    setLocalError("");
-  }, [open, remaining]);
-
-  if (!open) return null;
 
   const amount = Math.round(Number(amountInput));
   const nextRemaining = Number.isFinite(amount) ? Math.max(0, Math.round(remaining) - amount) : remaining;

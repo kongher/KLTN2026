@@ -262,7 +262,36 @@ export default function StaffSchedulePage() {
   }
 
   useEffect(() => {
-    void load();
+    if (!staffId) return;
+    const currentStaffId = staffId;
+    let cancelled = false;
+    async function loadPage() {
+      try {
+        const range =
+          view === "week"
+            ? { from: weekStart, to: addDays(weekStart, 6), page: 1, limit: 50 }
+            : { from: from || undefined, to: to || undefined, page, limit: 20 };
+        const [member, result] = await Promise.all([
+          staff ? Promise.resolve(staff) : fetchStaff(currentStaffId),
+          fetchStaffSchedules(currentStaffId, {
+            status,
+            ...range,
+          }),
+        ]);
+        if (cancelled) return;
+        setStaff(member);
+        setSchedules(result.data);
+        setPagination(result.pagination);
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được lịch làm việc"));
+      }
+    }
+    void loadPage();
+    return () => {
+      cancelled = true;
+    };
+    // staff is read to avoid refetching the member after the first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [staffId, status, from, to, page, view, weekStart]);
 

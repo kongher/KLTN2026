@@ -105,8 +105,29 @@ export default function StaffBookings() {
   }
 
   useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    async function loadPage() {
+      try {
+        const result = await fetchStaffBookings({
+          status,
+          search: search || undefined,
+          page,
+          limit: 10,
+        });
+        if (cancelled) return;
+        setBookings(result.data);
+        setPagination(result.pagination);
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được lịch hẹn"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadPage();
+    return () => {
+      cancelled = true;
+    };
   }, [status, search, page]);
 
   useEffect(() => {
@@ -295,6 +316,7 @@ export default function StaffBookings() {
               onChange={(event) => {
                 setStatus(event.target.value as "ALL" | BookingStatus);
                 setPage(1);
+                setLoading(true);
               }}
               className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
             >
@@ -313,6 +335,7 @@ export default function StaffBookings() {
                 event.preventDefault();
                 setSearch(searchInput.trim());
                 setPage(1);
+                setLoading(true);
               }}
             >
               <input
@@ -429,7 +452,10 @@ export default function StaffBookings() {
               <button
                 type="button"
                 disabled={page <= 1}
-                onClick={() => setPage((p) => p - 1)}
+                onClick={() => {
+                  setLoading(true);
+                  setPage((p) => p - 1);
+                }}
                 className="rounded-full border px-4 py-2 text-sm disabled:opacity-40"
               >
                 Trước
@@ -440,7 +466,10 @@ export default function StaffBookings() {
               <button
                 type="button"
                 disabled={page >= pagination.totalPages}
-                onClick={() => setPage((p) => p + 1)}
+                onClick={() => {
+                  setLoading(true);
+                  setPage((p) => p + 1);
+                }}
                 className="rounded-full border px-4 py-2 text-sm disabled:opacity-40"
               >
                 Sau

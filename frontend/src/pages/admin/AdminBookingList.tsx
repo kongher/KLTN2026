@@ -32,29 +32,31 @@ export default function AdminBookingList() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  async function load() {
-    setLoading(true);
-    try {
-      const status: "ALL" | BookingStatus = filter;
-      const result = await fetchAdminBookings({
-        status,
-        search: search || undefined,
-        page,
-        limit: 10,
-      });
-      setBookings(result.data);
-      setPagination(result.pagination);
-      setError("");
-    } catch (err) {
-      setError(getErrorMessage(err, "Không tải được lịch hẹn"));
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const status: "ALL" | BookingStatus = filter;
+        const result = await fetchAdminBookings({
+          status,
+          search: search || undefined,
+          page,
+          limit: 10,
+        });
+        if (cancelled) return;
+        setBookings(result.data);
+        setPagination(result.pagination);
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được lịch hẹn"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      cancelled = true;
+    };
   }, [filter, search, page]);
 
   return (
@@ -70,6 +72,7 @@ export default function AdminBookingList() {
           onChange={(event) => {
             setFilter(event.target.value as ListFilter);
             setPage(1);
+            setLoading(true);
           }}
           className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
         >
@@ -88,6 +91,7 @@ export default function AdminBookingList() {
             event.preventDefault();
             setSearch(searchInput.trim());
             setPage(1);
+            setLoading(true);
           }}
         >
           <input
@@ -174,7 +178,10 @@ export default function AdminBookingList() {
           <button
             type="button"
             disabled={page <= 1}
-            onClick={() => setPage((p) => p - 1)}
+            onClick={() => {
+              setLoading(true);
+              setPage((p) => p - 1);
+            }}
             className="rounded-full border px-4 py-2 text-sm disabled:opacity-40"
           >
             Trước
@@ -185,7 +192,10 @@ export default function AdminBookingList() {
           <button
             type="button"
             disabled={page >= pagination.totalPages}
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => {
+              setLoading(true);
+              setPage((p) => p + 1);
+            }}
             className="rounded-full border px-4 py-2 text-sm disabled:opacity-40"
           >
             Sau

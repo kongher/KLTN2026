@@ -63,8 +63,25 @@ export default function AdminNotifications() {
   }
 
   useEffect(() => {
-    if (tab === "list" && !detailId) void loadList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (tab !== "list" || detailId) return;
+    let cancelled = false;
+    async function loadPage() {
+      try {
+        const result = await fetchNotifications(page, 10);
+        if (cancelled) return;
+        setItems(result.data);
+        setPagination(result.pagination);
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được thông báo"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadPage();
+    return () => {
+      cancelled = true;
+    };
   }, [tab, page, detailId]);
 
   useEffect(() => {
@@ -77,10 +94,7 @@ export default function AdminNotifications() {
   }, [detailId, recipientPage]);
 
   useEffect(() => {
-    if (targetType !== "SPECIFIC" || userSearch.trim().length < 2) {
-      setSearchResults([]);
-      return;
-    }
+    if (targetType !== "SPECIFIC" || userSearch.trim().length < 2) return;
     const timer = window.setTimeout(() => {
       void searchNotificationRecipients(userSearch.trim()).then(setSearchResults).catch(() => {
         setSearchResults([]);
@@ -146,6 +160,7 @@ export default function AdminNotifications() {
               onClick={() => {
                 setDetailId(null);
                 setDetailNotification(null);
+                setLoading(true);
               }}
             >
               ← Quay lại danh sách
@@ -234,7 +249,10 @@ export default function AdminNotifications() {
         <div className="mt-4 flex gap-2">
           <button
             type="button"
-            onClick={() => setTab("list")}
+            onClick={() => {
+              setTab("list");
+              setLoading(true);
+            }}
             className={`rounded-full px-4 py-2 text-sm ${tab === "list" ? "bg-[#C9A46C] text-white" : "border"}`}
           >
             Lịch sử gửi
@@ -321,7 +339,11 @@ export default function AdminNotifications() {
               <select
                 className="mt-1 w-full rounded-xl border px-3 py-2"
                 value={targetType}
-                onChange={(e) => setTargetType(e.target.value as EmailTargetType)}
+                onChange={(e) => {
+                  const next = e.target.value as EmailTargetType;
+                  setTargetType(next);
+                  if (next !== "SPECIFIC") setSearchResults([]);
+                }}
               >
                 <option value="ALL_STAFF">Tất cả nhân viên</option>
                 <option value="ALL_CUSTOMER">Tất cả khách hàng</option>
@@ -349,7 +371,11 @@ export default function AdminNotifications() {
                 className="w-full rounded-xl border px-3 py-2"
                 placeholder="Tìm tên, email, SĐT..."
                 value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setUserSearch(next);
+                  if (next.trim().length < 2) setSearchResults([]);
+                }}
               />
               {searchResults.length > 0 ? (
                 <ul className="mt-2 max-h-40 overflow-y-auto text-sm">
@@ -426,7 +452,7 @@ export default function AdminNotifications() {
 
       {tab === "list" && pagination && pagination.totalPages > 1 ? (
         <div className="flex justify-center gap-3 text-sm">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>
+          <button type="button" disabled={page <= 1} onClick={() => { setLoading(true); setPage((v) => v - 1); }}>
             Trước
           </button>
           <span>
@@ -435,7 +461,7 @@ export default function AdminNotifications() {
           <button
             type="button"
             disabled={page >= pagination.totalPages}
-            onClick={() => setPage((v) => v + 1)}
+            onClick={() => { setLoading(true); setPage((v) => v + 1); }}
           >
             Sau
           </button>

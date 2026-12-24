@@ -37,7 +37,17 @@ export default function Categories() {
   }
 
   useEffect(() => {
-    void load().catch((err) => setError(getErrorMessage(err)));
+    let cancelled = false;
+    void fetchCategories("ALL")
+      .then((items) => {
+        if (!cancelled) setCategories(items);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function startCreate() {

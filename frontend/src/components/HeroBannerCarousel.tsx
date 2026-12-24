@@ -13,6 +13,12 @@ export default function HeroBannerCarousel({ slides, intervalMs = 2000 }: HeroBa
   );
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [trackedSlides, setTrackedSlides] = useState(slides);
+
+  if (slides !== trackedSlides) {
+    setTrackedSlides(slides);
+    setIndex(0);
+  }
 
   const goTo = useCallback(
     (next: number) => {
@@ -22,10 +28,6 @@ export default function HeroBannerCarousel({ slides, intervalMs = 2000 }: HeroBa
     },
     [sorted.length]
   );
-
-  useEffect(() => {
-    setIndex(0);
-  }, [sorted]);
 
   useEffect(() => {
     if (sorted.length <= 1 || paused) return;

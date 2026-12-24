@@ -21,14 +21,22 @@ export default function AdminReviewDetail() {
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true);
+    let cancelled = false;
     void fetchReview(id)
       .then((data) => {
+        if (cancelled) return;
         setReview(data);
         setError("");
       })
-      .catch((err) => setError(getErrorMessage(err, "Không tải được đánh giá")))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được đánh giá"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   async function toggleStatus() {

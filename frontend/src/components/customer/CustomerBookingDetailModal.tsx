@@ -33,23 +33,38 @@ export default function CustomerBookingDetailModal({
 }: CustomerBookingDetailModalProps) {
   const navigate = useNavigate();
   const [review, setReview] = useState<ServiceReview | null>(null);
-  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewLoading, setReviewLoading] = useState(
+    booking.status === "COMPLETED" && Boolean(booking.hasReview && booking.reviewId)
+  );
   const [reviewError, setReviewError] = useState("");
-  const [serviceActive, setServiceActive] = useState<boolean | null>(null);
+  const [serviceActive, setServiceActive] = useState<boolean | null>(() => {
+    const canRebook = booking.status === "COMPLETED" || booking.status === "CANCELLED";
+    if (!canRebook) return null;
+    if (booking.service?.status) return booking.service.status === "ACTIVE";
+    if (!booking.serviceId) return false;
+    return null;
+  });
 
   const canRebookStatus =
     booking.status === "COMPLETED" || booking.status === "CANCELLED";
+  const reviewId =
+    booking.status === "COMPLETED" && booking.hasReview && booking.reviewId ? booking.reviewId : "";
+  const knownServiceActive =
+    canRebookStatus && booking.service?.status ? booking.service.status === "ACTIVE" : null;
+  const [trackedBookingId, setTrackedBookingId] = useState(booking.id);
+
+  if (booking.id !== trackedBookingId) {
+    setTrackedBookingId(booking.id);
+    setReview(null);
+    setReviewError("");
+    setReviewLoading(Boolean(reviewId));
+    setServiceActive(knownServiceActive ?? (canRebookStatus && !booking.serviceId ? false : null));
+  }
 
   useEffect(() => {
-    if (booking.status !== "COMPLETED" || !booking.hasReview || !booking.reviewId) {
-      setReview(null);
-      setReviewError("");
-      return;
-    }
+    if (!reviewId) return;
     let cancelled = false;
-    setReviewLoading(true);
-    setReviewError("");
-    void fetchReview(booking.reviewId)
+    void fetchReview(reviewId)
       .then((data) => {
         if (!cancelled) setReview(data);
       })
@@ -62,21 +77,10 @@ export default function CustomerBookingDetailModal({
     return () => {
       cancelled = true;
     };
-  }, [booking]);
+  }, [reviewId]);
 
   useEffect(() => {
-    if (!canRebookStatus) {
-      setServiceActive(null);
-      return;
-    }
-    if (booking.service?.status) {
-      setServiceActive(booking.service.status === "ACTIVE");
-      return;
-    }
-    if (!booking.serviceId) {
-      setServiceActive(false);
-      return;
-    }
+    if (!canRebookStatus || knownServiceActive !== null || !booking.serviceId) return;
     let cancelled = false;
     void fetchService(booking.serviceId)
       .then((service) => {
@@ -88,7 +92,7 @@ export default function CustomerBookingDetailModal({
     return () => {
       cancelled = true;
     };
-  }, [booking, canRebookStatus]);
+  }, [booking.serviceId, canRebookStatus, knownServiceActive]);
 
   function openReviewEditor() {
     onRequestReview(booking, review);

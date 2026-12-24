@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useHomeContent } from "../contexts/HomeContentContext";
+import { useState, type FormEvent } from "react";
+import { useHomeContent } from "../contexts/useHomeContent";
 import { createHomeLayoutTemplate, normalizeHomeSettings } from "../utils/homeSettings";
 import { updateHomeSettings } from "../services/homeService";
 import type { HomeSettings } from "../types/home";
@@ -15,10 +15,12 @@ export function useHomeSettingsForm() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [trackedSettings, setTrackedSettings] = useState(settings);
 
-  useEffect(() => {
+  if (settings !== trackedSettings) {
+    setTrackedSettings(settings);
     setForm(cloneHomeSettings(settings));
-  }, [settings]);
+  }
 
   function patch<K extends keyof HomeSettings>(key: K, value: HomeSettings[K]) {
     setForm((current) => ({ ...current, [key]: value }));

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 const REJECT_REASONS = ["Kín lịch khung giờ", "Bận đột xuất", "Không thể nhận ca", "Lý do khác"];
 
@@ -10,8 +10,12 @@ type RejectBookingDialogProps = {
   onCancel: () => void;
 };
 
-export default function RejectBookingDialog({
-  open,
+export default function RejectBookingDialog(props: RejectBookingDialogProps) {
+  if (!props.open) return null;
+  return <RejectBookingDialogContent {...props} />;
+}
+
+function RejectBookingDialogContent({
   description,
   loading = false,
   onConfirm,
@@ -22,15 +26,6 @@ export default function RejectBookingDialog({
   const [reason, setReason] = useState("");
   const [selected, setSelected] = useState("");
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    setReason("");
-    setSelected("");
-    setError("");
-  }, [open]);
-
-  if (!open) return null;
 
   function chooseChip(chip: string) {
     setSelected(chip);

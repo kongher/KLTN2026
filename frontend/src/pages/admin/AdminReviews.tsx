@@ -16,29 +16,31 @@ export default function AdminReviews() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function load() {
-    setLoading(true);
-    try {
-      const result = await fetchAdminReviews({
-        page,
-        limit: 10,
-        search: search || undefined,
-        rating: rating ? Number(rating) : undefined,
-        status,
-      });
-      setItems(result.data);
-      setPagination(result.pagination);
-      setError("");
-    } catch (err) {
-      setError(getErrorMessage(err, "Không tải được đánh giá"));
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const result = await fetchAdminReviews({
+          page,
+          limit: 10,
+          search: search || undefined,
+          rating: rating ? Number(rating) : undefined,
+          status,
+        });
+        if (cancelled) return;
+        setItems(result.data);
+        setPagination(result.pagination);
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được đánh giá"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      cancelled = true;
+    };
   }, [page, search, rating, status]);
 
   return (
@@ -54,7 +56,7 @@ export default function AdminReviews() {
           placeholder="Tìm tên khách hàng..."
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && (setSearch(searchInput), setPage(1))}
+          onKeyDown={(e) => e.key === "Enter" && (setSearch(searchInput), setPage(1), setLoading(true))}
         />
         <button
           type="button"
@@ -62,6 +64,7 @@ export default function AdminReviews() {
           onClick={() => {
             setSearch(searchInput);
             setPage(1);
+            setLoading(true);
           }}
         >
           Tìm
@@ -72,6 +75,7 @@ export default function AdminReviews() {
           onChange={(e) => {
             setRating(e.target.value);
             setPage(1);
+            setLoading(true);
           }}
         >
           <option value="">Tất cả sao</option>
@@ -87,6 +91,7 @@ export default function AdminReviews() {
           onChange={(e) => {
             setStatus(e.target.value as typeof status);
             setPage(1);
+            setLoading(true);
           }}
         >
           <option value="ALL">Mọi trạng thái</option>
@@ -137,7 +142,7 @@ export default function AdminReviews() {
 
       {pagination && pagination.totalPages > 1 ? (
         <div className="flex justify-center gap-3 text-sm">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>
+          <button type="button" disabled={page <= 1} onClick={() => { setLoading(true); setPage((v) => v - 1); }}>
             Trước
           </button>
           <span>
@@ -146,7 +151,7 @@ export default function AdminReviews() {
           <button
             type="button"
             disabled={page >= pagination.totalPages}
-            onClick={() => setPage((v) => v + 1)}
+            onClick={() => { setLoading(true); setPage((v) => v + 1); }}
           >
             Sau
           </button>

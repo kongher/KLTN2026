@@ -62,7 +62,8 @@ import AdminBookingDetail from "../pages/admin/AdminBookingDetail";
 import Profile from "../pages/profile/Profile";
 import Unauthorized from "../pages/Unauthorized";
 import MySchedule from "../pages/staff/MySchedule";
-import { getPostLoginPath, useAuth } from "../contexts/AuthContext";
+import { getPostLoginPath } from "../contexts/authPaths";
+import { useAuth } from "../contexts/useAuth";
 
 function LegacyStaffScheduleRedirect() {
   const { id } = useParams();

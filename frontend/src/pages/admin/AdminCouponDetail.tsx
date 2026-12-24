@@ -28,16 +28,24 @@ export default function AdminCouponDetail() {
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true);
+    let cancelled = false;
     void Promise.all([fetchCoupon(id), fetchCouponRecipients(id, { page, limit: 15 })])
       .then(([couponData, recipientData]) => {
+        if (cancelled) return;
         setCoupon(couponData);
         setRecipients(recipientData.data);
         setPagination(recipientData.pagination);
         setError("");
       })
-      .catch((err) => setError(getErrorMessage(err, "Không tải được chi tiết")))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được chi tiết"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id, page]);
 
   async function handleRetryEmails() {
@@ -154,7 +162,10 @@ export default function AdminCouponDetail() {
             type="button"
             disabled={page <= 1}
             className="rounded-full border px-4 py-2 text-sm disabled:opacity-50"
-            onClick={() => setPage((value) => value - 1)}
+            onClick={() => {
+              setLoading(true);
+              setPage((value) => value - 1);
+            }}
           >
             Trước
           </button>
@@ -162,7 +173,10 @@ export default function AdminCouponDetail() {
             type="button"
             disabled={page >= pagination.totalPages}
             className="rounded-full border px-4 py-2 text-sm disabled:opacity-50"
-            onClick={() => setPage((value) => value + 1)}
+            onClick={() => {
+              setLoading(true);
+              setPage((value) => value + 1);
+            }}
           >
             Sau
           </button>

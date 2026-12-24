@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthCard from "../../components/AuthCard";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/useAuth";
 import { setInitialPasswordRequest } from "../../services/authService";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 

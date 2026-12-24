@@ -36,11 +36,20 @@ export default function BookingDetail() {
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true);
+    let cancelled = false;
     fetchBooking(id)
-      .then(setBooking)
-      .catch((err) => setError(getErrorMessage(err, "Không tải được lịch hẹn")))
-      .finally(() => setLoading(false));
+      .then((data) => {
+        if (!cancelled) setBooking(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được lịch hẹn"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   async function handleCancel(cancelReason: string) {

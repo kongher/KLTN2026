@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { getPostLoginPath, useAuth } from "../contexts/AuthContext";
+import { getPostLoginPath } from "../contexts/authPaths";
+import { useAuth } from "../contexts/useAuth";
 import { getErrorMessage } from "../utils/getErrorMessage";
 
 type ChangeEmailDialogProps = {
@@ -15,8 +16,12 @@ type ChangeEmailDialogProps = {
   onResend?: () => Promise<void>;
 };
 
-export default function ChangeEmailDialog({
-  open,
+export default function ChangeEmailDialog(props: ChangeEmailDialogProps) {
+  if (!props.open) return null;
+  return <ChangeEmailDialogContent key={props.initialStep || "email"} {...props} />;
+}
+
+function ChangeEmailDialogContent({
   currentEmail,
   mode,
   pendingNewEmail,
@@ -28,7 +33,7 @@ export default function ChangeEmailDialog({
 }: ChangeEmailDialogProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [step, setStep] = useState<"email" | "otp" | "sent">("email");
+  const [step, setStep] = useState<"email" | "otp" | "sent">(initialStep === "otp" ? "otp" : "email");
   const [newEmail, setNewEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
@@ -43,17 +48,6 @@ export default function ChangeEmailDialog({
     }
     navigate(user ? getPostLoginPath(user) : "/home");
   }
-
-  useEffect(() => {
-    if (!open) return;
-    setNewEmail("");
-    setOtp("");
-    setError("");
-    setWorking(false);
-    setStep(initialStep === "otp" ? "otp" : "email");
-  }, [open, initialStep]);
-
-  if (!open) return null;
 
   const targetEmail = newEmail.trim() || pendingNewEmail || "";
 

@@ -1,6 +1,6 @@
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../contexts/AuthContext";
-import { useHomeContent } from "../contexts/HomeContentContext";
+import { useAuth } from "../contexts/useAuth";
+import { useHomeContent } from "../contexts/useHomeContent";
 import { scrollToSection } from "../utils/scrollToSection";
 import NotificationBell from "./NotificationBell";
 import CustomerServicesNavMenu from "./customer/CustomerServicesNavMenu";
@@ -25,6 +25,7 @@ export default function SiteHeader() {
   const offersTo = isCustomer ? "/customer/coupons" : "/promotions";
   const onHome = location.pathname === homePath;
   const introActive = onHome && location.hash === "#about-us";
+  const homeActive = onHome && !introActive;
 
   async function handleLogout() {
     await logout();
@@ -34,10 +35,13 @@ export default function SiteHeader() {
   function handleIntroClick() {
     if (onHome) {
       scrollToSection("about-us");
-      window.history.replaceState(null, "", `${location.pathname}#about-us`);
-      return;
     }
     navigate(`${homePath}#about-us`);
+  }
+
+  function handleHomeClick() {
+    if (!onHome) return;
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
@@ -66,7 +70,7 @@ export default function SiteHeader() {
           </div>
         ) : (
           <nav className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <NavLink to={homePath} end className={({ isActive }) => navClass(isActive)}>
+            <NavLink to={homePath} end onClick={handleHomeClick} className={() => navClass(homeActive)}>
               Trang chủ
             </NavLink>
             <button type="button" onClick={handleIntroClick} className={navClass(introActive)}>

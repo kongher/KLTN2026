@@ -15,7 +15,7 @@ function dayMonth(iso: string) {
   return `${day}/${month}`;
 }
 
-export function formatWeekRangeLabel(weekStart: string) {
+function formatWeekRangeLabel(weekStart: string) {
   const weekEnd = addSpaDays(weekStart, 6);
   if (weekStart.slice(0, 4) !== weekEnd.slice(0, 4)) {
     return `${formatDateVi(weekStart)} – ${formatDateVi(weekEnd)}`;

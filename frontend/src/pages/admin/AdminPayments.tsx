@@ -30,6 +30,15 @@ const TX_STATUS: Record<string, string> = {
   EXPIRED: "Hết hạn",
 };
 
+function statusClass(status: BookingStatus) {
+  if (status === "COMPLETED") return "bg-green-100 text-green-700";
+  if (status === "IN_PROGRESS") return "bg-sky-100 text-sky-800";
+  if (status === "CONFIRMED") return "bg-spa-primary/10 text-spa-primary";
+  if (status === "PENDING" || status === "PENDING_PAYMENT") return "bg-amber-50 text-amber-800";
+  if (status === "CANCELLED" || status === "NO_SHOW" || status === "REJECTED") return "bg-rose-50 text-rose-700";
+  return "bg-black/5 text-spa-muted";
+}
+
 export default function AdminPayments() {
   const [rows, setRows] = useState<AdminPaymentRow[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -89,7 +98,7 @@ export default function AdminPayments() {
 
   useEffect(() => {
     if (!periodReady) return;
-    setLoading(true);
+    let cancelled = false;
     fetchAdminPayments({
       ...periodQuery,
       search,
@@ -99,21 +108,27 @@ export default function AdminPayments() {
       limit: 20,
     })
       .then((result) => {
+        if (cancelled) return;
         setRows(result.data);
         setPagination(result.pagination);
         setError("");
       })
-      .catch((err) => setError(getErrorMessage(err, "Không tải được giao dịch")))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được giao dịch"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // periodQuery is rebuilt each render from the listed fields.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, method, staffId, bookingPaymentStatus, preset, from, to, page, periodReady, message]);
 
   useEffect(() => {
     const row = rows.find((item) => item.id === openId);
-    if (!row) {
-      setDetail(null);
-      return;
-    }
+    if (!row) return;
     let cancelled = false;
     void fetchBookingPayments(row.bookingId)
       .then((data) => {
@@ -193,6 +208,7 @@ export default function AdminPayments() {
           setFrom(next.from);
           setTo(next.to);
           setPage(1);
+          setLoading(true);
         }}
       />
       {revenue ? (
@@ -257,7 +273,7 @@ export default function AdminPayments() {
             {(revenue?.staff || []).map((item) => (
               <tr key={item.staffId} className="border-b border-black/5">
                 <td className="px-4 py-3">
-                  <button type="button" className="font-medium text-spa-primary hover:underline" onClick={() => { setStaffId(item.staffId); setPage(1); }}>
+                  <button type="button" className="font-medium text-spa-primary hover:underline" onClick={() => { setStaffId(item.staffId); setPage(1); setLoading(true); }}>
                     {item.name}
                   </button>
                 </td>
@@ -280,27 +296,25 @@ export default function AdminPayments() {
           onChange={(event) => {
             setSearch(event.target.value);
             setPage(1);
+            setLoading(true);
           }}
         />
-        <select className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm" value={staffId} onChange={(event) => { setStaffId(event.target.value); setPage(1); }}>
+        <select className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm" value={staffId} onChange={(event) => { setStaffId(event.target.value); setPage(1); setLoading(true); }}>
           <option value="">Mọi nhân viên</option>
           {staff.map((item) => (
             <option key={item.id} value={item.id}>{item.name}</option>
           ))}
         </select>
-        <select className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm" value={method} onChange={(event) => { setMethod(event.target.value); setPage(1); }}>
+        <select className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm" value={method} onChange={(event) => { setMethod(event.target.value); setPage(1); setLoading(true); }}>
           <option value="">Mọi phương thức</option>
           <option value="CASH">Tiền mặt</option>
           <option value="BANK_TRANSFER">Chuyển khoản</option>
           <option value="OTHER">Phương thức khác</option>
         </select>
-        <select className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm" value={bookingPaymentStatus} onChange={(event) => { setBookingPaymentStatus(event.target.value); setPage(1); }}>
-          <option value="">Mọi trạng thái thanh toán của lịch</option>
-          <option value="UNPAID">Chưa thanh toán</option>
-          <option value="PARTIALLY_PAID">Đã thanh toán một phần</option>
+        <select className="rounded-xl border border-black/10 bg-spa-white px-3 py-2 text-sm" value={bookingPaymentStatus} onChange={(event) => { setBookingPaymentStatus(event.target.value); setPage(1); setLoading(true); }}>
+          <option value="">Mọi trạng thái thanh toán</option>
           <option value="PAID">Đã thanh toán đủ</option>
-          <option value="PARTIALLY_REFUNDED">Đã hoàn tiền một phần</option>
-          <option value="REFUNDED">Đã hoàn tiền toàn bộ</option>
+          <option value="UNPAID">Chưa thanh toán</option>
         </select>
         <button
           type="button"
@@ -346,13 +360,20 @@ export default function AdminPayments() {
                   <td className="px-4 py-3">{row.customerName || "—"}</td>
                   <td className="px-4 py-3">{row.staffName || "—"}</td>
                   <td className="px-4 py-3">{formatPrice(row.amount)}</td>
-                  <td className="px-4 py-3">{PAYMENT_METHOD_LABEL[row.method] || row.method}</td>
-                  <td className="px-4 py-3">{row.recordedBy?.name || "Hệ thống"}</td>
-                  <td className="px-4 py-3">{new Date(row.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</td>
-                  <td className="px-4 py-3">{BOOKING_STATUS_LABEL[row.bookingStatus as BookingStatus] || row.bookingStatus}</td>
+                  <td className="px-4 py-3">{row.method ? PAYMENT_METHOD_LABEL[row.method] || row.method : "Chưa có"}</td>
+                  <td className="px-4 py-3">{row.unpaidBooking ? "Chưa có" : row.recordedBy?.name || "Hệ thống"}</td>
+                  <td className="px-4 py-3">{row.createdAt ? new Date(row.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa có"}</td>
+                  <td className="px-4 py-3">
+                    <span className={`rounded-full px-3 py-1 text-xs ${statusClass(row.bookingStatus as BookingStatus)}`}>
+                      {BOOKING_STATUS_LABEL[row.bookingStatus as BookingStatus] || row.bookingStatus}
+                    </span>
+                  </td>
                   <td className="px-4 py-3">{BOOKING_PAYMENT_STATUS_LABEL[row.bookingPaymentStatus as BookingPaymentStatus]}</td>
                   <td className="px-4 py-3">
-                    <button type="button" className="text-spa-primary" onClick={() => setOpenId(openId === row.id ? null : row.id)}>
+                    <button type="button" className="text-spa-primary" onClick={() => {
+                      setDetail(null);
+                      setOpenId(openId === row.id ? null : row.id);
+                    }}>
                       {openId === row.id ? "Ẩn" : "Chi tiết"}
                     </button>
                   </td>
@@ -366,16 +387,22 @@ export default function AdminPayments() {
                           <p className="mt-2">{row.bookingCode} · {row.customerName || "—"}</p>
                           <p>{row.serviceName || "—"} · {row.staffName || "—"}</p>
                           <p>{row.bookingDate} · {row.startTime?.slice(0, 5)} – {row.endTime?.slice(0, 5)}</p>
-                          <p>Giá {formatPrice(row.bookingTotal)} · {BOOKING_STATUS_LABEL[row.bookingStatus as BookingStatus]}</p>
+                          <p className="mt-1">
+                            Giá {formatPrice(row.bookingTotal)} ·{" "}
+                            <span className={`rounded-full px-3 py-1 text-xs ${statusClass(row.bookingStatus as BookingStatus)}`}>
+                              {BOOKING_STATUS_LABEL[row.bookingStatus as BookingStatus]}
+                            </span>
+                          </p>
                         </div>
                         <div>
                           <p className="text-xs uppercase tracking-[0.14em] text-[#8a6b3c]">Thanh toán</p>
                           <p className="mt-2">Đã thu {formatPrice(row.bookingPaid)} · Còn nợ {formatPrice(row.bookingRemaining)}</p>
                           <p>
-                            {PAYMENT_METHOD_LABEL[row.method] || row.method} · {TX_STATUS[row.status] || row.status}
+                            {row.method ? PAYMENT_METHOD_LABEL[row.method] || row.method : "Chưa có"}
+                            {row.status ? ` · ${TX_STATUS[row.status] || row.status}` : ""}
                             {row.bankVerified ? " · Đã kiểm tra tiền vào tài khoản" : ""}
                           </p>
-                          <p>Người ghi: {row.recordedBy?.name || "Hệ thống"}</p>
+                          <p>Người ghi: {row.unpaidBooking ? "Chưa có" : row.recordedBy?.name || "Hệ thống"}</p>
                           {row.note ? <p>Ghi chú: {row.note}</p> : null}
                         </div>
                       </div>
@@ -392,7 +419,7 @@ export default function AdminPayments() {
                           ))}
                         </ul>
                       ) : null}
-                      {row.status === "SUCCESS" && row.method !== "VNPAY" ? (
+                      {row.unpaidBooking ? null : row.status === "SUCCESS" && row.method !== "VNPAY" ? (
                         <button type="button" className="mt-3 text-spa-primary hover:underline" onClick={() => openAdjust(row)}>
                           Điều chỉnh giao dịch
                         </button>
@@ -411,11 +438,11 @@ export default function AdminPayments() {
         ) : null}
         {pagination && pagination.totalPages > 1 ? (
           <div className="flex items-center justify-center gap-3 px-4 py-3 text-sm">
-            <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="rounded-full border px-3 py-1 disabled:opacity-40">
+            <button type="button" disabled={page <= 1} onClick={() => { setLoading(true); setPage((value) => value - 1); }} className="rounded-full border px-3 py-1 disabled:opacity-40">
               Trước
             </button>
             <span>{pagination.page}/{pagination.totalPages}</span>
-            <button type="button" disabled={page >= pagination.totalPages} onClick={() => setPage((value) => value + 1)} className="rounded-full border px-3 py-1 disabled:opacity-40">
+            <button type="button" disabled={page >= pagination.totalPages} onClick={() => { setLoading(true); setPage((value) => value + 1); }} className="rounded-full border px-3 py-1 disabled:opacity-40">
               Sau
             </button>
           </div>

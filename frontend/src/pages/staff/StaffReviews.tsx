@@ -12,24 +12,34 @@ export default function StaffReviews() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function load() {
-    setLoading(true);
-    try {
-      const result = await fetchStaffReviews({ page, limit: 10 });
-      setItems(result.data);
-      setPagination(result.pagination);
-      setError("");
-    } catch (err) {
-      setError(getErrorMessage(err, "Không tải được đánh giá"));
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const result = await fetchStaffReviews({ page, limit: 10 });
+        if (cancelled) return;
+        setItems(result.data);
+        setPagination(result.pagination);
+        setError("");
+      } catch (err) {
+        if (cancelled) return;
+        setError(getErrorMessage(err, "Không tải được đánh giá"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      cancelled = true;
+    };
   }, [page]);
+
+  function changePage(nextPage: number) {
+    setLoading(true);
+    setPage(nextPage);
+  }
 
   return (
     <section className="space-y-6">
@@ -89,7 +99,7 @@ export default function StaffReviews() {
 
       {pagination && pagination.totalPages > 1 ? (
         <div className="flex justify-center gap-3 text-sm">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>
+          <button type="button" disabled={page <= 1} onClick={() => changePage(page - 1)}>
             Trước
           </button>
           <span>
@@ -98,7 +108,7 @@ export default function StaffReviews() {
           <button
             type="button"
             disabled={page >= pagination.totalPages}
-            onClick={() => setPage((v) => v + 1)}
+            onClick={() => changePage(page + 1)}
           >
             Sau
           </button>

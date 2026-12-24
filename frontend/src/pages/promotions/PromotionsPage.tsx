@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useHomeContent } from "../../contexts/HomeContentContext";
+import { useHomeContent } from "../../contexts/useHomeContent";
 import { useSpaPaths } from "../../hooks/useSpaPaths";
 import { fetchPublicPromotions, type PublicPromotion } from "../../services/couponService";
 import { formatPrice } from "../../utils/format";

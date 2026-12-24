@@ -38,8 +38,25 @@ export default function InboxListPage({ basePath }: InboxListPageProps) {
   }
 
   useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    async function loadPage() {
+      try {
+        const result = await fetchInbox({ page, limit: 15 });
+        if (cancelled) return;
+        setItems(result.data);
+        setPagination(result.pagination);
+        setUnreadCount(result.unreadCount ?? 0);
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được thông báo"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadPage();
+    return () => {
+      cancelled = true;
+    };
   }, [page]);
 
   async function openItem(item: InboxNotification) {
@@ -128,7 +145,10 @@ export default function InboxListPage({ basePath }: InboxListPageProps) {
             type="button"
             disabled={page <= 1}
             className="rounded-full border px-4 py-2 text-sm disabled:opacity-50"
-            onClick={() => setPage((v) => v - 1)}
+            onClick={() => {
+              setLoading(true);
+              setPage((v) => v - 1);
+            }}
           >
             Trước
           </button>
@@ -139,7 +159,10 @@ export default function InboxListPage({ basePath }: InboxListPageProps) {
             type="button"
             disabled={page >= pagination.totalPages}
             className="rounded-full border px-4 py-2 text-sm disabled:opacity-50"
-            onClick={() => setPage((v) => v + 1)}
+            onClick={() => {
+              setLoading(true);
+              setPage((v) => v + 1);
+            }}
           >
             Sau
           </button>

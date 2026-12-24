@@ -29,10 +29,7 @@ export default function AdminCouponCreate() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (userSearch.trim().length < 2) {
-      setSearchResults([]);
-      return;
-    }
+    if (userSearch.trim().length < 2) return;
     const timer = window.setTimeout(() => {
       void searchCouponCustomers(userSearch.trim())
         .then(setSearchResults)
@@ -228,7 +225,11 @@ export default function AdminCouponCreate() {
                 className="mt-4 w-full rounded-xl border px-3 py-2 text-sm"
                 placeholder="Tìm theo tên hoặc email..."
                 value={userSearch}
-                onChange={(event) => setUserSearch(event.target.value)}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setUserSearch(next);
+                  if (next.trim().length < 2) setSearchResults([]);
+                }}
               />
               {searchResults.length > 0 ? (
                 <ul className="mt-2 max-h-40 overflow-auto rounded-xl border text-sm">

@@ -11,16 +11,6 @@ const OPTIONS: { id: StatsPreset; label: string }[] = [
   { id: "custom", label: "Tùy chọn" },
 ];
 
-export const STAFF_PERIOD_OPTIONS: { id: StatsPreset; label: string }[] = [
-  { id: "today", label: "Hôm nay" },
-  { id: "yesterday", label: "Hôm qua" },
-  { id: "last7", label: "7 ngày" },
-  { id: "thisMonth", label: "Tháng này" },
-  { id: "lastMonth", label: "Tháng trước" },
-  { id: "allTime", label: "Từ trước đến nay" },
-  { id: "custom", label: "Tùy chọn" },
-];
-
 type StatsPeriodFilterProps = {
   preset: StatsPreset;
   from: string;

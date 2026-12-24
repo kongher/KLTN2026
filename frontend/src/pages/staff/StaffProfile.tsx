@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import ImageUpload from "../../components/ImageUpload";
 import Avatar from "../../components/Avatar";
 import ChangeEmailDialog from "../../components/ChangeEmailDialog";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/useAuth";
 import { changePasswordRequest } from "../../services/authService";
 import {
   fetchMyEmailChange,
@@ -68,7 +68,27 @@ export default function StaffProfile() {
   }
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    async function loadProfile() {
+      try {
+        const data = await fetchStaffProfile();
+        if (cancelled) return;
+        syncForm(data);
+        const pending = await fetchMyEmailChange();
+        if (cancelled) return;
+        setPendingEmail(pending);
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadProfile();
+    return () => {
+      cancelled = true;
+    };
+    // Initial profile load runs once; retry uses load().
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

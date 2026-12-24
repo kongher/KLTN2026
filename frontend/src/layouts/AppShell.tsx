@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import NotificationBell from "../components/NotificationBell";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../contexts/useAuth";
 import type { UserRole } from "../types/auth";
 
 const ROLE_LABEL: Record<UserRole, string> = {

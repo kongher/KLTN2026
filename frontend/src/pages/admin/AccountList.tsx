@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Avatar from "../../components/Avatar";
 import ConfirmDialog from "../../components/ConfirmDialog";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/useAuth";
 import { changeCustomerLock, deleteCustomer } from "../../services/customerService";
 import { changeStaffStatus, deleteStaff, fetchManagedAccounts } from "../../services/staffService";
 import type { Pagination } from "../../types/service";

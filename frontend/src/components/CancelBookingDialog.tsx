@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 export type CancelActorRole = "CUSTOMER" | "STAFF" | "ADMIN";
 
@@ -15,8 +15,12 @@ type CancelBookingDialogProps = {
   onCancel: () => void;
 };
 
-export default function CancelBookingDialog({
-  open,
+export default function CancelBookingDialog(props: CancelBookingDialogProps) {
+  if (!props.open) return null;
+  return <CancelBookingDialogContent {...props} />;
+}
+
+function CancelBookingDialogContent({
   title = "Hủy lịch hẹn?",
   description,
   role,
@@ -31,15 +35,6 @@ export default function CancelBookingDialog({
   const [error, setError] = useState("");
   const required = role !== "CUSTOMER";
   const chips = role === "CUSTOMER" ? CUSTOMER_REASONS : STAFF_REASONS;
-
-  useEffect(() => {
-    if (!open) return;
-    setReason("");
-    setSelected("");
-    setError("");
-  }, [open]);
-
-  if (!open) return null;
 
   function chooseChip(chip: string) {
     setSelected(chip);

@@ -83,7 +83,9 @@ export default function MyBookings() {
   const [status, setStatus] = useState<"ALL" | BookingStatus>("ALL");
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(() =>
+    searchParams.get("booked") === "1" ? "Đặt lịch thành công." : ""
+  );
   const [loading, setLoading] = useState(true);
   const [pendingCancel, setPendingCancel] = useState<Booking | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -106,13 +108,28 @@ export default function MyBookings() {
   }
 
   useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    async function loadPage() {
+      try {
+        const result = await fetchBookings({ status, page, limit: 10 });
+        if (cancelled) return;
+        setBookings(result.data);
+        setPagination(result.pagination);
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được lịch hẹn"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadPage();
+    return () => {
+      cancelled = true;
+    };
   }, [status, page]);
 
   useEffect(() => {
     if (searchParams.get("booked") !== "1") return;
-    setMessage("Đặt lịch thành công.");
     const next = new URLSearchParams(searchParams);
     next.delete("booked");
     setSearchParams(next, { replace: true });
@@ -190,6 +207,7 @@ export default function MyBookings() {
           onChange={(event) => {
             setStatus(event.target.value as "ALL" | BookingStatus);
             setPage(1);
+            setLoading(true);
           }}
           className="rounded-xl border border-black/10 bg-spa-white px-3 py-2"
         >
@@ -303,7 +321,7 @@ export default function MyBookings() {
 
       {pagination && pagination.totalPages > 1 ? (
         <div className="mt-4 flex justify-center gap-3 text-sm">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>
+          <button type="button" disabled={page <= 1} onClick={() => { setLoading(true); setPage((value) => value - 1); }}>
             Trước
           </button>
           <span>
@@ -312,7 +330,7 @@ export default function MyBookings() {
           <button
             type="button"
             disabled={page >= pagination.totalPages}
-            onClick={() => setPage((value) => value + 1)}
+            onClick={() => { setLoading(true); setPage((value) => value + 1); }}
           >
             Sau
           </button>

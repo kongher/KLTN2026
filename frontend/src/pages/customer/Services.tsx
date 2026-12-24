@@ -32,11 +32,14 @@ export default function Services() {
     void fetchCategories().then(setCategories).catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    const fromUrl = searchParams.get("categoryId") || "";
-    setCategoryId((current) => (current === fromUrl ? current : fromUrl));
+  const paramsKey = searchParams.toString();
+  const [trackedParams, setTrackedParams] = useState(paramsKey);
+  if (paramsKey !== trackedParams) {
+    setTrackedParams(paramsKey);
+    setCategoryId(searchParams.get("categoryId") || "");
     setPage(1);
-  }, [searchParams]);
+    setLoading(true);
+  }
 
   const activeCategory = useMemo(
     () => categories.find((c) => c.id === categoryId),
@@ -46,6 +49,7 @@ export default function Services() {
   function updateCategoryFilter(value: string) {
     setCategoryId(value);
     setPage(1);
+    setLoading(true);
     const next = new URLSearchParams(searchParams);
     if (value) {
       next.set("categoryId", value);
@@ -56,19 +60,27 @@ export default function Services() {
   }
 
   useEffect(() => {
+    let cancelled = false;
     const timer = window.setTimeout(() => {
-      setLoading(true);
       fetchServices(query)
         .then((result) => {
+          if (cancelled) return;
           setServices(result.data);
           setPagination(result.pagination);
           setError("");
         })
-        .catch((err) => setError(getErrorMessage(err, "Không tải được dịch vụ")))
-        .finally(() => setLoading(false));
+        .catch((err) => {
+          if (!cancelled) setError(getErrorMessage(err, "Không tải được dịch vụ"));
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
     }, 250);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [query]);
 
   return (
@@ -79,6 +91,7 @@ export default function Services() {
           onChange={(event) => {
             setSearch(event.target.value);
             setPage(1);
+            setLoading(true);
           }}
           placeholder="Tìm kiếm liệu trình..."
           className="rounded-xl border border-black/10 px-3 py-2"
@@ -102,6 +115,7 @@ export default function Services() {
           onChange={(event) => {
             setMinPrice(event.target.value);
             setPage(1);
+            setLoading(true);
           }}
           placeholder="Giá từ"
           className="rounded-xl border border-black/10 px-3 py-2"
@@ -113,6 +127,7 @@ export default function Services() {
           onChange={(event) => {
             setMaxPrice(event.target.value);
             setPage(1);
+            setLoading(true);
           }}
           placeholder="Giá đến"
           className="rounded-xl border border-black/10 px-3 py-2"
@@ -126,6 +141,7 @@ export default function Services() {
             ];
             setSortBy(nextSort);
             setOrder(nextOrder);
+            setLoading(true);
           }}
           className="rounded-xl border border-black/10 px-3 py-2"
         >
@@ -184,7 +200,10 @@ export default function Services() {
           <button
             type="button"
             disabled={page <= 1}
-            onClick={() => setPage((value) => value - 1)}
+            onClick={() => {
+              setLoading(true);
+              setPage((value) => value - 1);
+            }}
             className="rounded-full border px-4 py-2 disabled:opacity-40"
           >
             Trước
@@ -195,7 +214,10 @@ export default function Services() {
           <button
             type="button"
             disabled={page >= pagination.totalPages}
-            onClick={() => setPage((value) => value + 1)}
+            onClick={() => {
+              setLoading(true);
+              setPage((value) => value + 1);
+            }}
             className="rounded-full border px-4 py-2 disabled:opacity-40"
           >
             Sau

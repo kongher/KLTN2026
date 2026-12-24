@@ -42,7 +42,25 @@ export default function AdminCoupons() {
   }
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    async function loadPage() {
+      try {
+        const result = await fetchCoupons({ page, limit: 10, search: search.trim() || undefined });
+        if (cancelled) return;
+        setItems(result.data);
+        setPagination(result.pagination);
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(getErrorMessage(err, "Không tải được danh sách mã giảm giá"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadPage();
+    return () => {
+      cancelled = true;
+    };
+    // Search is applied by the submit handler so typing does not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
@@ -178,7 +196,10 @@ export default function AdminCoupons() {
             type="button"
             disabled={page <= 1}
             className="rounded-full border px-4 py-2 text-sm disabled:opacity-50"
-            onClick={() => setPage((value) => value - 1)}
+            onClick={() => {
+              setLoading(true);
+              setPage((value) => value - 1);
+            }}
           >
             Trước
           </button>
@@ -189,7 +210,10 @@ export default function AdminCoupons() {
             type="button"
             disabled={page >= pagination.totalPages}
             className="rounded-full border px-4 py-2 text-sm disabled:opacity-50"
-            onClick={() => setPage((value) => value + 1)}
+            onClick={() => {
+              setLoading(true);
+              setPage((value) => value + 1);
+            }}
           >
             Sau
           </button>

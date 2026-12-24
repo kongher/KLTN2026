@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import AuthCard from "../../components/AuthCard";
 import OtpInput from "../../components/OtpInput";
 import RegisterSuccessPopup from "../../components/RegisterSuccessPopup";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/useAuth";
 import { resolveAuthRedirect } from "../../utils/pendingBooking";
 import {
   resendEmailOtpRequest,

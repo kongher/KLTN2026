@@ -109,18 +109,43 @@ export default function StaffBookingDetail() {
   }
 
   useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!id) return;
+    const bookingId = id;
+    let cancelled = false;
+    async function loadBooking() {
+      try {
+        const data = await fetchStaffBooking(bookingId);
+        if (cancelled) return;
+        setBooking(data);
+        if (!data.hasReview) setReview(null);
+        setError("");
+      } catch (err) {
+        if (cancelled) return;
+        setError(getErrorMessage(err, "Không tải được lịch hẹn"));
+        setBooking(null);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadBooking();
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   useEffect(() => {
-    if (!booking?.hasReview || !booking.reviewId) {
-      setReview(null);
-      return;
-    }
+    if (!booking?.hasReview || !booking.reviewId) return;
+    let cancelled = false;
     void fetchReview(booking.reviewId)
-      .then(setReview)
-      .catch(() => setReview(null));
+      .then((data) => {
+        if (!cancelled) setReview(data);
+      })
+      .catch(() => {
+        if (!cancelled) setReview(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [booking?.hasReview, booking?.reviewId]);
 
   async function runPendingAction(reason?: string) {

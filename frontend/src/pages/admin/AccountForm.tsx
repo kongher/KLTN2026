@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import ConfirmDialog from "../../components/ConfirmDialog";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/useAuth";
 import { fetchStaff, updateStaff } from "../../services/staffService";
 import type { StaffAccountRole } from "../../types/staff";
 import { ROLE_LABEL } from "../../utils/statusLabels";

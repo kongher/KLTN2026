@@ -1,5 +1,5 @@
 import type { AuthUser, ProfileUser } from "../types/auth";
-import { getPostLoginPath } from "../contexts/AuthContext";
+import { getPostLoginPath } from "../contexts/authPaths";
 
 const STORAGE_KEY = "lumina.pendingBooking";
 

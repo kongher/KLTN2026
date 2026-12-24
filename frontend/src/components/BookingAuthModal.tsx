@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import OtpInput from "./OtpInput";
 import RegisterSuccessPopup from "./RegisterSuccessPopup";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../contexts/useAuth";
 import { resendEmailOtpRequest, type RegisterOtpPending } from "../services/authService";
 import { getErrorMessage } from "../utils/getErrorMessage";
 
@@ -43,6 +43,17 @@ function EmptyField(props: InputHTMLAttributes<HTMLInputElement>) {
 }
 
 export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAuthModalProps) {
+  if (!open) return null;
+  return <BookingAuthDialog onClose={onClose} onSuccess={onSuccess} />;
+}
+
+function BookingAuthDialog({
+  onClose,
+  onSuccess,
+}: {
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
   const { login, register, verifyEmailOtp, logout } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
   const [formKey, setFormKey] = useState(0);
@@ -84,32 +95,12 @@ export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAu
   }
 
   useEffect(() => {
-    if (!open) return;
-    setMode("login");
-    setPending(null);
-    setIdentifier("");
-    setLoginPassword("");
-    setName("");
-    setEmail("");
-    setPhone("");
-    setDateOfBirth("");
-    setGender("");
-    setRegisterPassword("");
-    setConfirmPassword("");
-    setOtp("");
-    setError("");
-    setRegisterSuccess(false);
-    setFormKey((value) => value + 1);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape" && !registerSuccess) onClose();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, registerSuccess]);
+  }, [onClose, registerSuccess]);
 
   useEffect(() => {
     if (!pending) return;
@@ -123,8 +114,6 @@ export default function BookingAuthModal({ open, onClose, onSuccess }: BookingAu
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [pending]);
-
-  if (!open) return null;
 
   function resetError() {
     setError("");

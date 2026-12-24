@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import ImageUpload from "../../components/ImageUpload";
 import {
   AdminSettingsField,
   homeSettingsInputClass,
 } from "../../components/admin/AdminHomeSettingsShell";
 import { useHomeSettingsForm } from "../../hooks/useHomeSettingsForm";
-import { useHomeContent } from "../../contexts/HomeContentContext";
+import { useHomeContent } from "../../contexts/useHomeContent";
 import { updateHomeSettings } from "../../services/homeService";
 import type { HomeBannerSlide, HomeSettings } from "../../types/home";
 import { normalizeHomeSettings } from "../../utils/homeSettings";
@@ -160,7 +160,9 @@ function BannerFormModal({
 export default function AdminBannerSettings() {
   const heroForm = useHomeSettingsForm();
   const { settings, refresh } = useHomeContent();
-  const [slides, setSlides] = useState<HomeBannerSlide[]>([]);
+  const [slides, setSlides] = useState<HomeBannerSlide[]>(() =>
+    sortSlides(normalizeHomeSettings(settings).bannerSlides || [])
+  );
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -175,10 +177,11 @@ export default function AdminBannerSettings() {
 
   const modalBusy = saving && (addModalOpen || editModalOpen);
 
-  useEffect(() => {
-    const normalized = normalizeHomeSettings(settings);
-    setSlides(sortSlides(normalized.bannerSlides || []));
-  }, [settings]);
+  const [trackedSettings, setTrackedSettings] = useState(settings);
+  if (settings !== trackedSettings) {
+    setTrackedSettings(settings);
+    setSlides(sortSlides(normalizeHomeSettings(settings).bannerSlides || []));
+  }
 
   const previewSorted = useMemo(() => sortSlides(slides), [slides]);
 
